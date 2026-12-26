@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vigiai — Sistema de Projeção Litúrgica</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="portal-body">
+  <main class="portal-card">
+    <img src="assets/logo-vigiai.jpg" alt="Vigiai" class="portal-logo" />
+    <p class="portal-sub">Escolha o módulo para iniciar em janela dedicada (sem barras):</p>
+
+    <div class="portal-actions">
+      <button class="btn-gold" onclick="abrirPopup('operador.html', 'VigiaiOperador', 1366, 820)">
+        Abrir Operador
+      </button>
+      <button class="btn-outline" onclick="abrirPopup('secretaria.html', 'VigiaiSecretaria', 1200, 780)">
+        Abrir Secretaria
+      </button>
+      <button class="btn-blue" onclick="abrirPopup('telao.html', 'VigiaiTelao', 1280, 720)">
+        Abrir Telão (HDMI)
+      </button>
+    </div>
+
+    <footer class="rodape-discreto">
+      <span>DESENVOLVIDO POR</span>
+      <img src="assets/logo-r2al.png" alt="R2AL Digital" />
+      <span>PARA</span>
+      <img src="assets/logo-paroquia.png" alt="Paróquia Coração de Maria" />
+    </footer>
+  </main>
+
+  <script>
+    function abrirPopup(url, nome, largura, altura) {
+      const left = Math.max(0, (screen.width - largura) / 2);
+      const top = Math.max(0, (screen.height - altura) / 2);
+      const features = `popup=yes,width=${largura},height=${altura},left=${left},top=${top},menubar=no,toolbar=no,location=no,status=no,resizable=yes,scrollbars=no`;
+      const win = window.open(url, nome, features);
+      if (!win) {
+        alert('O navegador bloqueou o pop-up. Permita pop-ups para este site e tente novamente.');
+      }
+    }
+  </script>
+</body>
+</html>

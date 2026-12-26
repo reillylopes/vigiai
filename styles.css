@@ -1,0 +1,157 @@
+:root {
+  --bg: #070b14;
+  --surface: #0f1625;
+  --card: #161f33;
+  --card-hover: #1e2a45;
+  --border: #263248;
+  --text: #f8fafc;
+  --muted: #94a3b8;
+  --gold-1: #fde68a;
+  --gold-2: #c99a2e;
+  --blue: #0ea5e9;
+  --green: #16a34a;
+  --orange: #d97706;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Segoe UI', Inter, system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* Portal */
+.portal-body { display: flex; align-items: center; justify-content: center; }
+.portal-card {
+  width: min(560px, 92vw);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 36px 28px 24px;
+  text-align: center;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+.portal-logo { width: 170px; height: auto; margin-bottom: 14px; border-radius: 12px; }
+.portal-sub { color: var(--muted); font-size: 14px; margin-bottom: 24px; }
+.portal-actions { display: flex; flex-direction: column; gap: 12px; margin-bottom: 28px; }
+
+/* Botões */
+button {
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 12px 18px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+  transition: 0.15s;
+}
+button:hover { background: var(--card-hover); }
+.btn-gold { background: linear-gradient(135deg, var(--gold-1), var(--gold-2)); color: #070b14; border: none; }
+.btn-blue { background: var(--blue); border-color: var(--blue); color: #fff; }
+.btn-green { background: var(--green); border-color: var(--green); color: #fff; }
+.btn-warn { background: var(--orange); border-color: var(--orange); color: #fff; }
+.btn-outline { background: transparent; border-color: var(--gold-2); color: var(--gold-1); }
+
+/* Layout Operador */
+.app-shell { display: flex; flex-direction: column; height: 100vh; }
+.topbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border);
+}
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand img { height: 42px; width: auto; border-radius: 6px; }
+.role-tag {
+  font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+  padding: 4px 10px; border-radius: 8px; background: rgba(14,165,233,.16); color: #7dd3fc;
+}
+.topbar-actions { display: flex; gap: 8px; align-items: center; }
+
+.live-grid {
+  flex: 1; display: grid; grid-template-columns: 340px 1fr 340px; overflow: hidden;
+}
+.col { display: flex; flex-direction: column; border-right: 1px solid var(--border); overflow: hidden; }
+.col:last-child { border-right: none; }
+.col-head {
+  padding: 10px 14px; font-size: 12px; font-weight: 800; text-transform: uppercase;
+  letter-spacing: .05em; color: var(--muted); background: var(--surface);
+  border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;
+}
+.col-body { flex: 1; overflow-y: auto; padding: 12px; }
+
+.playlist-item {
+  padding: 11px 12px; border-radius: 10px; border: 1px solid var(--border);
+  background: var(--card); margin-bottom: 8px; cursor: pointer;
+}
+.playlist-item.active { border-color: var(--blue); background: rgba(14,165,233,.18); }
+.playlist-item .t { font-weight: 700; font-size: 13px; }
+.playlist-item .s { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+.slides-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.slide-card {
+  padding: 12px; border-radius: 10px; border: 1px solid var(--border);
+  background: var(--card); cursor: pointer; font-size: 12.5px; line-height: 1.4;
+  white-space: pre-line; aspect-ratio: 16 / 9; overflow: hidden;
+}
+.slide-card.refrao { color: var(--gold-1); border-color: rgba(253,230,138,.4); }
+.slide-card.active { border-color: var(--green); box-shadow: inset 0 0 0 2px var(--green); background: rgba(22,163,74,.14); }
+.slide-label { font-size: 10px; font-weight: 800; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.slide-card.refrao .slide-label { color: var(--gold-1); }
+
+.nav-bar {
+  display: flex; gap: 8px; padding: 10px 12px; background: var(--surface); border-top: 1px solid var(--border);
+}
+.nav-bar button { flex: 1; padding: 10px; }
+
+.mirror-box {
+  width: 100%; aspect-ratio: 16/9; border-radius: 12px; border: 2px solid var(--border);
+  background: #05080f center/cover no-repeat; position: relative;
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  padding: 14px; overflow: hidden; margin-bottom: 12px;
+}
+.mirror-overlay { position: absolute; inset: 0; background: #000; opacity: .5; }
+.mirror-text { position: relative; z-index: 2; font-size: 12px; font-weight: 700; white-space: pre-line; }
+.mirror-clock {
+  position: absolute; top: 8px; right: 10px; z-index: 3; font-size: 11px; font-weight: 700;
+  background: rgba(7,11,20,.65); padding: 2px 6px; border-radius: 4px;
+}
+
+.clock-panel {
+  background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+  padding: 12px; text-align: center; margin-bottom: 12px;
+}
+.clock-digits { font-size: 28px; font-weight: 800; letter-spacing: .06em; color: var(--gold-1); margin: 4px 0 8px; }
+
+/* Rodapé discreto */
+.rodape-discreto {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  padding: 8px 16px; background: var(--surface); border-top: 1px solid var(--border);
+  font-size: 10px; letter-spacing: .12em; color: var(--muted);
+}
+.rodape-discreto img { height: 22px; width: auto; object-fit: contain; }
+
+/* Telão */
+#telao-body {
+  width: 100vw; height: 100vh; background: #05080f center/cover no-repeat;
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  position: relative; overflow: hidden; cursor: pointer;
+}
+#telao-overlay { position: absolute; inset: 0; background: #000; opacity: .55; z-index: 1; }
+#telao-text {
+  position: relative; z-index: 2; max-width: 90vw; font-size: clamp(32px, 4.2vw, 64px);
+  font-weight: 700; line-height: 1.3; white-space: pre-line;
+  text-shadow: 0 4px 24px rgba(0,0,0,.9);
+}
+#telao-clock {
+  position: fixed; top: 24px; right: 32px; z-index: 3; font-size: 26px; font-weight: 700;
+  background: rgba(7,11,20,.55); padding: 6px 14px; border-radius: 8px; display: none;
+}
+#telao-hint {
+  position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 4;
+  font-size: 12px; color: rgba(255,255,255,.55); background: rgba(0,0,0,.5);
+  padding: 6px 12px; border-radius: 999px; transition: opacity .4s;
+}

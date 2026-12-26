@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vigiai — Operador</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <img src="assets/logo-vigiai.jpg" alt="Vigiai" />
+        <span class="role-tag">Operador</span>
+      </div>
+      <div class="topbar-actions">
+        <button onclick="sincronizarDados()">Atualizar Dados</button>
+        <button class="btn-warn" id="btn-blackout" onclick="toggleBlackout()">Tela Preta</button>
+        <button class="btn-blue" onclick="abrirTelao()">Abrir Telão</button>
+      </div>
+    </header>
+
+    <main class="live-grid">
+      <section class="col">
+        <div class="col-head"><span>Roteiro da Missa</span></div>
+        <div class="col-body" id="lista-roteiro"></div>
+      </section>
+
+      <section class="col">
+        <div class="col-head">
+          <span id="titulo-item-ativo">Capa da Semana</span>
+          <span id="contador-slides">Início</span>
+        </div>
+        <div class="col-body">
+          <div class="slides-grid" id="grade-slides"></div>
+        </div>
+        <div class="nav-bar">
+          <button onclick="slideAnterior()">← Anterior</button>
+          <button class="btn-green" onclick="proximoSlide()">Próximo →</button>
+          <button class="btn-outline" onclick="voltarParaInicio()">Voltar para o Início</button>
+        </div>
+      </section>
+
+      <section class="col">
+        <div class="col-head"><span>Espelho do Telão</span></div>
+        <div class="col-body">
+          <div class="mirror-box" id="mirror-box">
+            <div class="mirror-overlay" id="mirror-overlay"></div>
+            <div class="mirror-clock" id="mirror-clock">00:00:00</div>
+            <div class="mirror-text" id="mirror-text"></div>
+          </div>
+
+          <div class="clock-panel">
+            <div style="font-size:11px;color:var(--muted);font-weight:700;">HORA CERTA</div>
+            <div class="clock-digits" id="painel-relogio">00:00:00</div>
+            <button id="btn-toggle-clock" onclick="toggleRelogio()" style="width:100%;">Mostrar no Telão</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="rodape-discreto">
+      <span>DESENVOLVIDO POR</span>
+      <img src="assets/logo-r2al.png" alt="R2AL Digital" />
+      <span>PARA</span>
+      <img src="assets/logo-paroquia.png" alt="Paróquia Coração de Maria" />
+    </footer>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
