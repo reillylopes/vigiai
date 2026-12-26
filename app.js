@@ -20,7 +20,7 @@ let db = {
 };
 
 let estado = {
-  modo: 'capa', // 'capa' | 'slide'
+  modo: 'capa',
   playlistId: '',
   itemId: '',
   titulo: 'Capa da Semana',
@@ -31,7 +31,6 @@ let estado = {
   mostrarRelogio: false
 };
 
-// Carrega cache local imediatamente ao abrir
 try {
   const dbSalvo = localStorage.getItem(DB_KEY);
   if (dbSalvo) db = Object.assign(db, JSON.parse(dbSalvo));
@@ -41,24 +40,17 @@ try {
 
 async function sincronizarDados() {
   const lista = document.getElementById('lista-roteiro');
-  if (lista) {
-    lista.innerHTML = '<p style="color:#fde68a;font-size:13px;">Conectando ao banco de dados...</p>';
-  }
+  if (lista) lista.innerHTML = '<p style="color:#fde68a;font-size:13px;">Conectando ao banco de dados...</p>';
 
   try {
-    const urlSemCache = API_URL + '&t=' + Date.now();
-    const resp = await fetch(urlSemCache, {
+    const resp = await fetch(API_URL + '&t=' + Date.now(), {
       method: 'GET',
       mode: 'cors',
       cache: 'no-store'
     });
-
     if (!resp.ok) throw new Error('Status HTTP ' + resp.status);
-
     const data = await resp.json();
-    if (!data || typeof data !== 'object') {
-      throw new Error('Resposta recebida não é um JSON válido');
-    }
+    if (!data || typeof data !== 'object') throw new Error('Resposta inválida');
 
     db = Object.assign(db, data);
     localStorage.setItem(DB_KEY, JSON.stringify(db));
@@ -66,15 +58,11 @@ async function sincronizarDados() {
     if (!estado.playlistId && db.playlists && db.playlists.length) {
       estado.playlistId = db.playlists[0].id;
     }
-
     renderizar();
   } catch (err) {
     console.error('Erro na sincronização:', err);
     if (lista) {
-      lista.innerHTML = `<p style="color:#f87171;font-size:13px;line-height:1.4;">
-        <b>Erro ao buscar dados:</b><br>${err.message}<br><br>
-        Tente clicar em <b>Atualizar Dados</b> novamente.
-      </p>`;
+      lista.innerHTML = `<p style="color:#f87171;font-size:13px;"><b>Erro ao buscar dados:</b><br>${err.message}</p>`;
     }
   }
 }
@@ -96,6 +84,29 @@ function getImagemCapa() {
   if (mod && mod.imagemEvangelhoUrl) return mod.imagemEvangelhoUrl;
   if (db.imagensDrive && db.imagensDrive.length) return db.imagensDrive[0].url;
   return '';
+}
+
+function toggleMassMenu(e) {
+  if (e) e.stopPropagation();
+  const pop = document.getElementById('mass-popover');
+  if (pop) pop.classList.toggle('open');
+}
+
+document.addEventListener('click', () => {
+  const pop = document.getElementById('mass-popover');
+  if (pop) pop.classList.remove('open');
+});
+
+function escolherMissa(id) {
+  estado.playlistId = id;
+  estado.modo = 'capa';
+  estado.itemId = '';
+  estado.titulo = 'Capa da Semana';
+  estado.slides = [];
+  estado.indice = 0;
+  const pop = document.getElementById('mass-popover');
+  if (pop) pop.classList.remove('open');
+  emitirEstado();
 }
 
 function montarRoteiroCompleto() {
@@ -205,8 +216,78 @@ function montarRoteiroCompleto() {
 
   addOracao('ORA-BENCAO-ENVIO');
   addMusicas(['Final / Mariano', 'Geral']);
-
   return itens;
+}
+
+// Busca de Música
+function abrirModalBusca() {
+  const m = document.getElementById('modal-busca');
+  if (m) m.classList.add('open');
+  const inp = document.getElementById('input-busca-musica');
+  if (inp) { inp.value = ''; inp.focus(); }
+  const web = document.getElementById('resultados-busca-web');
+  if (web) web.innerHTML = '';
+  renderizarBuscaLocal();
+}
+
+function fecharModalBusca() {
+  const m = document.getElementById('modal-busca');
+  if (m) m.classList.remove('open');
+}
+
+function renderizarBuscaLocal() {
+  const q = (document.getElementById('input-busca-musica')?.value || '').toLowerCase().trim();
+  const box = document.getElementById('resultados-busca-local');
+  if (!box) return;
+  const achados = (db.musicas || []).filter(m =>
+    `${m.titulo} ${m.interprete} ${m.momento} ${m.refrao || ''}`.toLowerCase().includes(q)
+  ).slice(0, 12);
+
+  box.innerHTML = `<div style="font-size:11px;color:#94a3b8;font-weight:700;margin-bottom:6px;">ACERVO DA PARÓQUIA (${achados.length})</div>` +
+    (achados.map(m => `
+      <div class="search-result-item">
+        <div>
+          <div style="font-weight:700;font-size:13px;">${m.titulo}</div>
+          <div style="font-size:11px;color:#94a3b8;">${m.interprete} • ${m.momento}</div>
+        </div>
+        <button class="btn-green" onclick="projetarMusicaDireta('${m.id}')">Projetar</button>
+      </div>
+    `).join('') || '<p style="color:#94a3b8;font-size:12px;">Nenhuma música encontrada no acervo.</p>');
+}
+
+function projetarMusicaDireta(mid) {
+  const m = (db.musicas || []).find(x => x.id === mid);
+  if (!m) return;
+  fecharModalBusca();
+  estado = {
+    ...estado,
+    modo: 'slide',
+    itemId: 'MUS-' + m.id,
+    titulo: m.titulo,
+    isMusic: true,
+    slides: m.slides && m.slides.length ? m.slides : [{ tipo: 'refrao', rotulo: 'Refrão', texto: m.refrao || m.titulo }],
+    indice: 0,
+    blackout: false
+  };
+  emitirEstado();
+}
+
+function buscarMusicaNaInternet() {
+  const q = (document.getElementById('input-busca-musica')?.value || '').trim();
+  const box = document.getElementById('resultados-busca-web');
+  if (!q || !box) return;
+  const url = `https://www.google.com/search?q=${encodeURIComponent(q + ' letra cifra catolica')}`;
+  box.innerHTML = `
+    <div class="search-result-item" style="border-color:#c99a2e;">
+      <div>
+        <div style="font-weight:700;font-size:13px;color:#fde68a;">Pesquisar "${q}" na Web</div>
+        <div style="font-size:11px;color:#94a3b8;">Abre a busca da letra completa em nova aba</div>
+      </div>
+      <a href="${url}" target="_blank" rel="noopener" style="text-decoration:none;">
+        <button class="btn-blue" type="button">Abrir Busca</button>
+      </a>
+    </div>
+  `;
 }
 
 function emitirEstado() {
@@ -221,7 +302,6 @@ window.addEventListener('storage', (e) => {
   if (e.key === DB_KEY && e.newValue) { db = Object.assign(db, JSON.parse(e.newValue)); renderizar(); }
 });
 
-// Relógio sempre com segundos
 setInterval(() => {
   const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   const p = document.getElementById('painel-relogio');
@@ -234,8 +314,7 @@ setInterval(() => {
 
 function abrirTelao() {
   emitirEstado();
-  const w = 1280, h = 720;
-  window.open('telao.html', 'VigiaiTelao', `popup=yes,width=${w},height=${h},menubar=no,toolbar=no,location=no,status=no,resizable=yes,scrollbars=no`);
+  window.open('telao.html', 'VigiaiTelao', 'popup=yes,width=1280,height=720,menubar=no,toolbar=no,location=no,status=no,resizable=yes,scrollbars=no');
 }
 
 function alternarTelaCheia() {
@@ -250,29 +329,10 @@ function selecionarItem(id) {
   emitirEstado();
 }
 
-function selecionarSlide(idx) {
-  estado.indice = idx;
-  estado.blackout = false;
-  emitirEstado();
-}
-
-function proximoSlide() {
-  if (estado.modo !== 'slide' || !estado.slides.length) return;
-  estado.indice = (estado.indice + 1) % estado.slides.length;
-  emitirEstado();
-}
-
-function slideAnterior() {
-  if (estado.modo !== 'slide' || !estado.slides.length) return;
-  estado.indice = (estado.indice - 1 + estado.slides.length) % estado.slides.length;
-  emitirEstado();
-}
-
-function voltarParaInicio() {
-  estado = { ...estado, modo: 'capa', itemId: '', titulo: 'Capa da Semana', slides: [], indice: 0, blackout: false };
-  emitirEstado();
-}
-
+function selecionarSlide(idx) { estado.indice = idx; estado.blackout = false; emitirEstado(); }
+function proximoSlide() { if (estado.modo === 'slide' && estado.slides.length) { estado.indice = (estado.indice + 1) % estado.slides.length; emitirEstado(); } }
+function slideAnterior() { if (estado.modo === 'slide' && estado.slides.length) { estado.indice = (estado.indice - 1 + estado.slides.length) % estado.slides.length; emitirEstado(); } }
+function voltarParaInicio() { estado = { ...estado, modo: 'capa', itemId: '', titulo: 'Capa da Semana', slides: [], indice: 0, blackout: false }; emitirEstado(); }
 function toggleBlackout() { estado.blackout = !estado.blackout; emitirEstado(); }
 function toggleRelogio() { estado.mostrarRelogio = !estado.mostrarRelogio; emitirEstado(); }
 
@@ -282,7 +342,20 @@ function renderizar() {
   const corRef = (db.config && db.config.corRefrao) || '#FDE68A';
   const corTxt = (db.config && db.config.corTexto) || '#FFFFFF';
 
-  // Operador
+  // Seletor clicável de missas
+  const plAtual = getPlaylistAtual();
+  const lblMass = document.getElementById('label-mass-ativa');
+  const popMass = document.getElementById('mass-popover');
+  if (lblMass) lblMass.textContent = plAtual ? plAtual.nome : 'Selecionar Missa';
+  if (popMass) {
+    popMass.innerHTML = (db.playlists || []).map(p => `
+      <button class="mass-option ${plAtual && p.id === plAtual.id ? 'active' : ''}" onclick="escolherMissa('${p.id}')">
+        <span>${p.nome}</span>
+        ${plAtual && p.id === plAtual.id ? '<span>●</span>' : ''}
+      </button>
+    `).join('') || '<div style="padding:10px;color:#94a3b8;font-size:12px;">Sem horários cadastrados</div>';
+  }
+
   const lista = document.getElementById('lista-roteiro');
   if (lista) {
     lista.innerHTML = roteiro.length
@@ -310,7 +383,6 @@ function renderizar() {
   const btnClock = document.getElementById('btn-toggle-clock');
   if (btnClock) btnClock.textContent = estado.mostrarRelogio ? 'Ocultar do Telão' : 'Mostrar no Telão';
 
-  // Espelho
   const mb = document.getElementById('mirror-box');
   const mt = document.getElementById('mirror-text');
   const mo = document.getElementById('mirror-overlay');
@@ -329,7 +401,6 @@ function renderizar() {
     }
   }
 
-  // Telão
   const tb = document.getElementById('telao-body');
   const tt = document.getElementById('telao-text');
   const to = document.getElementById('telao-overlay');
@@ -350,6 +421,7 @@ function renderizar() {
 }
 
 document.addEventListener('keydown', (e) => {
+  if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
   if (e.key === 'ArrowRight') proximoSlide();
   if (e.key === 'ArrowLeft') slideAnterior();
   if (e.key.toLowerCase() === 'b') toggleBlackout();
