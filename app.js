@@ -15,7 +15,8 @@ let db = {
   oracoesEucaristicas: [],
   modelos: [],
   playlists: [],
-  recados: []
+  recados: [],
+  imagensDrive: []
 };
 
 let estado = {
@@ -23,13 +24,14 @@ let estado = {
   playlistId: '',
   itemId: '',
   titulo: 'Capa da Semana',
+  isMusic: false,
   slides: [],
   indice: 0,
   blackout: false,
   mostrarRelogio: false
 };
 
-// Carrega cache local imediatamente
+// Carrega cache local imediatamente ao abrir
 try {
   const dbSalvo = localStorage.getItem(DB_KEY);
   if (dbSalvo) db = Object.assign(db, JSON.parse(dbSalvo));
@@ -38,20 +40,42 @@ try {
 } catch (e) {}
 
 async function sincronizarDados() {
+  const lista = document.getElementById('lista-roteiro');
+  if (lista) {
+    lista.innerHTML = '<p style="color:#fde68a;font-size:13px;">Conectando ao banco de dados...</p>';
+  }
+
   try {
-    const resp = await fetch(API_URL, { redirect: 'follow' });
-    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const urlSemCache = API_URL + '&t=' + Date.now();
+    const resp = await fetch(urlSemCache, {
+      method: 'GET',
+      mode: 'cors',
+      cache: 'no-store'
+    });
+
+    if (!resp.ok) throw new Error('Status HTTP ' + resp.status);
+
     const data = await resp.json();
-    if (data && typeof data === 'object') {
-      db = Object.assign(db, data);
-      localStorage.setItem(DB_KEY, JSON.stringify(db));
-      if (!estado.playlistId && db.playlists && db.playlists.length) {
-        estado.playlistId = db.playlists[0].id;
-      }
-      renderizar();
+    if (!data || typeof data !== 'object') {
+      throw new Error('Resposta recebida não é um JSON válido');
     }
+
+    db = Object.assign(db, data);
+    localStorage.setItem(DB_KEY, JSON.stringify(db));
+
+    if (!estado.playlistId && db.playlists && db.playlists.length) {
+      estado.playlistId = db.playlists[0].id;
+    }
+
+    renderizar();
   } catch (err) {
-    console.warn('Falha ao buscar online; mantendo cache local.', err);
+    console.error('Erro na sincronização:', err);
+    if (lista) {
+      lista.innerHTML = `<p style="color:#f87171;font-size:13px;line-height:1.4;">
+        <b>Erro ao buscar dados:</b><br>${err.message}<br><br>
+        Tente clicar em <b>Atualizar Dados</b> novamente.
+      </p>`;
+    }
   }
 }
 
