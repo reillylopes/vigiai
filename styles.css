@@ -59,46 +59,137 @@ button:hover { background: var(--card-hover); }
 
 /* Layout Principal */
 .app-shell { display: flex; flex-direction: column; height: 100vh; }
+
 .topbar {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
 }
-.brand { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.brand-logo { height: 42px; width: auto; border-radius: 8px; display: block; object-fit: contain; }
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: nowrap;
+}
+
+.brand-logo {
+  height: 60px; /* +43% maior */
+  width: auto;
+  border-radius: 8px;
+  display: block;
+  object-fit: contain;
+}
+
+/* ALTURA PADRONIZADA (38px) PARA TODOS OS CAMPOS E BOTÕES DA BARRA SUPERIOR */
+.role-tag,
+.mass-selector-btn,
+.topbar button,
+.sync-status {
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
 .role-tag {
-  font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
-  padding: 4px 10px; border-radius: 8px; background: rgba(14,165,233,.16); color: #7dd3fc;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: rgba(14, 165, 233, 0.16);
+  color: #7dd3fc;
+  border: 1px solid rgba(14, 165, 233, 0.35);
 }
-.topbar-actions { display: flex; gap: 8px; align-items: center; }
 
-/* Bloco Atualizar + Status */
-.sync-wrap { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
-.sync-status { font-size: 10.5px; color: var(--muted); font-weight: 600; padding-left: 2px; }
-.sync-status.ok { color: #4ade80; }
-.sync-status.wait { color: #fbbf24; }
+.mass-selector-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
 
-/* Seletor clicável da Missa */
-.mass-selector-wrap { position: relative; }
 .mass-selector-btn {
-  background: var(--card); border: 1px solid var(--border); color: var(--gold-1);
-  padding: 8px 14px; border-radius: 10px; font-weight: 700; font-size: 13px;
-  display: inline-flex; align-items: center; gap: 8px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--gold-1);
+  gap: 8px;
 }
-.mass-selector-btn:hover { border-color: var(--gold-2); }
+
+.mass-selector-btn:hover {
+  border-color: var(--gold-2);
+}
+
 .mass-popover {
-  display: none; position: absolute; top: calc(100% + 6px); left: 0;
-  min-width: 240px; background: var(--surface); border: 1px solid var(--border);
-  border-radius: 12px; padding: 6px; z-index: 50;
-  box-shadow: 0 18px 40px rgba(0,0,0,0.6);
+  display: none;
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 240px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 6px;
+  z-index: 50;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
 }
 .mass-popover.open { display: block; }
 .mass-option {
-  width: 100%; text-align: left; padding: 10px 12px; border-radius: 8px;
-  border: none; background: transparent; color: var(--text); font-size: 13px;
-  display: flex; justify-content: space-between; align-items: center;
+  width: 100%;
+  height: auto;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
 }
 .mass-option:hover { background: var(--card-hover); }
-.mass-option.active { background: rgba(14,165,233,0.18); color: #7dd3fc; }
+.mass-option.active { background: rgba(14, 165, 233, 0.18); color: #7dd3fc; }
+
+/* Botão Atualizar e Status lado a lado */
+.sync-wrap {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+
+.sync-status {
+  background: rgba(15, 22, 37, 0.9);
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.sync-status.ok {
+  color: #4ade80;
+  border-color: rgba(74, 222, 128, 0.45);
+  background: rgba(22, 163, 74, 0.12);
+}
+
+.sync-status.wait {
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.45);
+  background: rgba(217, 119, 6, 0.12);
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
 
 /* Grade de 3 colunas */
 .live-grid {
