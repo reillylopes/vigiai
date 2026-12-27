@@ -1,305 +1,214 @@
-const SPREADSHEET_ID = SpreadsheetApp.getActiveSpreadsheet().getId();
-const PARENT_FOLDER_NAME = 'CORAÇÃO DE MARIA';
-const SUBFOLDER_NAME = 'Vigiai - Evangelho e Logo Paroquia';
-const FIXED_PARISH_LOGO_FILENAME = 'logo.png';
-
-const DEFAULT_CONFIG = {
-  nomeParoquia: 'Paróquia Coração de Maria',
-  logoParoquiaUrl: '',
-  fonteFamilia: "'Segoe UI', Inter, Arial, sans-serif",
-  tamanhoFontePx: 54,
-  corRefrao: '#FDE68A',
-  corTexto: '#FFFFFF',
-  visibilidadeFundoPct: 40,
-  paddingV: 48,
-  paddingH: 72
-};
-
-function doGet(e) {
-  const params = (e && e.parameter) ? e.parameter : {};
-
-  // 1. API JSON para o GitHub Pages ler o banco de dados
-  if (params.action === 'getData') {
-    const data = getAllData();
-    return ContentService.createTextOutput(JSON.stringify(data))
-      .setMimeType(ContentService.MimeType.JSON);
-  }
-
-  // 2. API para buscar músicas na internet (sem bloqueio CORS)
-  if (params.action === 'searchOnline' && params.q) {
-    const results = searchOnlineMusic(params.q);
-    return ContentService.createTextOutput(JSON.stringify(results))
-      .setMimeType(ContentService.MimeType.JSON);
-  }
-
-  // 3. API para baixar a letra completa e projetar como slides
-  if (params.action === 'getLyrics' && params.titulo) {
-    const res = fetchOnlineLyrics(params.titulo, params.interprete || '');
-    return ContentService.createTextOutput(JSON.stringify(res))
-      .setMimeType(ContentService.MimeType.JSON);
-  }
-
-  ensureSheetsInitialized();
-  const perfil = String(params.perfil || params.role || 'operador').toLowerCase();
-  const mode = String(params.mode || '').toLowerCase();
-  const tpl = HtmlService.createTemplateFromFile('Index');
-  tpl.INITIAL_PERFIL = perfil === 'secretaria' ? 'secretaria' : 'operador';
-  tpl.INITIAL_MODE = mode === 'projection' ? 'projection' : 'control';
-
-  return tpl.evaluate()
-    .setTitle(perfil === 'secretaria' ? 'Vigiai — Secretaria Paroquial' : 'Vigiai — Operador ao Vivo')
-    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+:root {
+  --bg: #070b14;
+  --surface: #0f1625;
+  --card: #161f33;
+  --card-hover: #1e2a45;
+  --border: #263248;
+  --text: #f8fafc;
+  --muted: #94a3b8;
+  --gold-1: #fde68a;
+  --gold-2: #c99a2e;
+  --blue: #0ea5e9;
+  --green: #16a34a;
+  --orange: #d97706;
 }
 
-function searchOnlineMusic(query) {
-  try {
-    const url = 'https://itunes.apple.com/search?term=' + encodeURIComponent(query) + '&entity=song&limit=6&country=BR';
-    const resp = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
-    const json = JSON.parse(resp.getContentText());
-    return (json.results || []).map(item => ({
-      titulo: item.trackName || '',
-      interprete: item.artistName || ''
-    }));
-  } catch (e) {
-    return [];
-  }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Segoe UI', Inter, system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  height: 100vh;
+  overflow: hidden;
 }
 
-function fetchOnlineLyrics(titulo, interprete) {
-  try {
-    const url = 'https://api.lyrics.ovh/v1/' + encodeURIComponent(interprete || 'catolica') + '/' + encodeURIComponent(titulo);
-    const resp = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
-    if (resp.getResponseCode() === 200) {
-      const json = JSON.parse(resp.getContentText());
-      if (json && json.lyrics) return { ok: true, letra: json.lyrics };
-    }
-    return { ok: false, letra: '' };
-  } catch (e) {
-    return { ok: false, letra: '' };
-  }
+/* Portal */
+.portal-body { display: flex; align-items: center; justify-content: center; }
+.portal-card {
+  width: min(560px, 92vw);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 36px 28px 24px;
+  text-align: center;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+.portal-logo { width: 170px; height: auto; margin-bottom: 14px; border-radius: 12px; }
+.portal-sub { color: var(--muted); font-size: 14px; margin-bottom: 24px; }
+.portal-actions { display: flex; flex-direction: column; gap: 12px; margin-bottom: 28px; }
+
+/* Botões */
+button {
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  padding: 11px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+  transition: 0.15s;
+}
+button:hover { background: var(--card-hover); }
+.btn-gold { background: linear-gradient(135deg, var(--gold-1), var(--gold-2)); color: #070b14; border: none; }
+.btn-blue { background: var(--blue); border-color: var(--blue); color: #fff; }
+.btn-green { background: var(--green); border-color: var(--green); color: #fff; }
+.btn-warn { background: var(--orange); border-color: var(--orange); color: #fff; }
+.btn-outline { background: transparent; border-color: var(--gold-2); color: var(--gold-1); }
+
+/* Layout Principal */
+.app-shell { display: flex; flex-direction: column; height: 100vh; }
+.topbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border);
+}
+.brand { display: flex; align-items: center; gap: 12px; }
+.brand-logo { height: 44px; width: auto; border-radius: 8px; display: block; }
+.role-tag {
+  font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+  padding: 4px 10px; border-radius: 8px; background: rgba(14,165,233,.16); color: #7dd3fc;
+}
+.topbar-actions { display: flex; gap: 8px; align-items: center; }
+
+/* Seletor clicável da Missa */
+.mass-selector-wrap { position: relative; }
+.mass-selector-btn {
+  background: var(--card); border: 1px solid var(--border); color: var(--gold-1);
+  padding: 8px 14px; border-radius: 10px; font-weight: 700; font-size: 13px;
+  display: inline-flex; align-items: center; gap: 8px;
+}
+.mass-selector-btn:hover { border-color: var(--gold-2); }
+.mass-popover {
+  display: none; position: absolute; top: calc(100% + 6px); left: 0;
+  min-width: 240px; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; padding: 6px; z-index: 50;
+  box-shadow: 0 18px 40px rgba(0,0,0,0.6);
+}
+.mass-popover.open { display: block; }
+.mass-option {
+  width: 100%; text-align: left; padding: 10px 12px; border-radius: 8px;
+  border: none; background: transparent; color: var(--text); font-size: 13px;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.mass-option:hover { background: var(--card-hover); }
+.mass-option.active { background: rgba(14,165,233,0.18); color: #7dd3fc; }
+
+/* Grade de 3 colunas */
+.live-grid {
+  flex: 1; display: grid; grid-template-columns: 350px 1fr 330px; overflow: hidden;
+}
+.col { display: flex; flex-direction: column; border-right: 1px solid var(--border); overflow: hidden; }
+.col:last-child { border-right: none; }
+.col-head {
+  padding: 10px 14px; font-size: 12px; font-weight: 800; text-transform: uppercase;
+  letter-spacing: .05em; color: var(--muted); background: var(--surface);
+  border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;
+}
+.col-body { flex: 1; overflow-y: auto; padding: 12px; }
+.left-footer { padding: 10px 12px; border-top: 1px solid var(--border); background: var(--surface); }
+
+.playlist-item {
+  padding: 11px 12px; border-radius: 10px; border: 1px solid var(--border);
+  background: var(--card); margin-bottom: 8px; cursor: pointer;
+}
+.playlist-item.active { border-color: var(--blue); background: rgba(14,165,233,.18); }
+.playlist-item .t { font-weight: 700; font-size: 13px; }
+.playlist-item .s { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+.slides-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.slide-card {
+  padding: 12px; border-radius: 10px; border: 1px solid var(--border);
+  background: var(--card); cursor: pointer; font-size: 12.5px; line-height: 1.4;
+  white-space: pre-line; aspect-ratio: 16 / 9; overflow: hidden;
+}
+.slide-card.refrao { color: var(--gold-1); border-color: rgba(253,230,138,.4); }
+.slide-card.active { border-color: var(--green); box-shadow: inset 0 0 0 2px var(--green); background: rgba(22,163,74,.14); }
+.slide-label { font-size: 10px; font-weight: 800; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.slide-card.refrao .slide-label { color: var(--gold-1); }
+
+.nav-bar {
+  display: flex; gap: 8px; padding: 10px 12px; background: var(--surface); border-top: 1px solid var(--border);
+}
+.nav-bar button { flex: 1; padding: 10px; }
+
+/* Espelho, Relógio e Logo da Paróquia */
+.mirror-box {
+  width: 100%; aspect-ratio: 16/9; border-radius: 12px; border: 2px solid var(--border);
+  background: #05080f center/cover no-repeat; position: relative;
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  padding: 14px; overflow: hidden; margin-bottom: 12px;
+}
+.mirror-overlay { position: absolute; inset: 0; background: #000; opacity: .5; }
+.mirror-text { position: relative; z-index: 2; font-size: 12px; font-weight: 700; white-space: pre-line; }
+.mirror-clock {
+  position: absolute; top: 8px; right: 10px; z-index: 3; font-size: 11px; font-weight: 700;
+  background: rgba(7,11,20,.65); padding: 2px 6px; border-radius: 4px;
 }
 
-function getAllData() {
-  ensureSheetsInitialized();
-  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
-  const driveAssets = getDriveAssets();
+.clock-panel {
+  background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+  padding: 12px; text-align: center;
+}
+.clock-digits { font-size: 28px; font-weight: 800; letter-spacing: .06em; color: var(--gold-1); margin: 4px 0 8px; }
 
-  const cfgRows = readRows(ss.getSheetByName('Config_Padrao'), r => [String(r[0] || ''), r[1]]);
-  const config = Object.assign({}, DEFAULT_CONFIG);
-  cfgRows.forEach(([k, v]) => {
-    if (k && v !== '' && v !== undefined) {
-      config[k] = typeof DEFAULT_CONFIG[k] === 'number' ? Number(v) : String(v);
-    }
-  });
-  if (driveAssets.parishLogoDataUrl) config.logoParoquiaUrl = driveAssets.parishLogoDataUrl;
+.parish-logo-box {
+  margin-top: 14px; padding: 18px 14px; border-radius: 12px;
+  background: #070b14; border: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: center;
+  min-height: 150px;
+}
+.parish-logo-box img { max-width: 100%; max-height: 135px; object-fit: contain; }
 
-  // Compatível com linhas no formato antigo [ID, Momento, Titulo, Letra] e novo [ID, Titulo, Interprete, Momento, Tags, Refrao, Estrofes_JSON]
-  const musicas = readRows(ss.getSheetByName('Musicas'), r => {
-    const id = String(r[0] || '');
-    const col1 = String(r[1] || '');
-    const col2 = String(r[2] || '');
-    const col3 = String(r[3] || '');
-    const isFormatoNovo = r.length >= 7 && (String(r[5] || '').trim() !== '' || String(r[6] || '').trim().startsWith('['));
+/* Rodapé discreto (R2AL menor) */
+.rodape-discreto {
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  padding: 9px 16px; background: var(--surface); border-top: 1px solid var(--border);
+  font-size: 10px; letter-spacing: .12em; color: var(--muted);
+}
+.rodape-discreto .logo-r2al { height: 18px; width: auto; object-fit: contain; }
+.rodape-discreto .logo-paroquia-sm { height: 26px; width: auto; object-fit: contain; }
 
-    if (isFormatoNovo) {
-      const refrao = String(r[5] || '');
-      const estrofes = safeJson(r[6], []);
-      return {
-        id,
-        titulo: col1,
-        interprete: col2 || 'Diversos',
-        momento: col3 || 'Geral',
-        tags: String(r[4] || ''),
-        refrao,
-        estrofes: Array.isArray(estrofes) ? estrofes : [],
-        slides: buildAlternatingSequence(refrao, estrofes)
-      };
-    }
-
-    const letraRaw = String(r[3] || '');
-    const blocos = letraRaw.split(/\n\s*\n/).map(b => b.trim()).filter(Boolean);
-    return {
-      id,
-      titulo: col2 || col1,
-      interprete: 'Acervo',
-      momento: col1 || 'Geral',
-      tags: '',
-      refrao: blocos[0] || '',
-      estrofes: blocos.slice(1),
-      slides: blocos.map((b, i) => ({
-        tipo: i === 0 ? 'refrao' : 'estrofe',
-        rotulo: i === 0 ? 'Refrão' : `Estrofe ${i}`,
-        texto: b
-      }))
-    };
-  }).filter(m => m.id && m.titulo);
-
-  const oracoesFixas = readRows(ss.getSheetByName('Oracoes_Fixas'), r => ({
-    id: String(r[0] || ''),
-    titulo: String(r[1] || ''),
-    categoria: String(r[2] || ''),
-    obrigatoria: String(r[3] || 'SIM').toUpperCase() === 'SIM',
-    slides: safeJson(r[4], [])
-  })).filter(o => o.id && o.titulo);
-
-  const oracoesEucaristicas = readRows(ss.getSheetByName('Oracoes_Eucaristicas'), r => ({
-    id: String(r[0] || ''),
-    nome: String(r[1] || ''),
-    respostas: safeJson(r[2], [])
-  })).filter(oe => oe.id && oe.nome);
-
-  const defaultBg = driveAssets.images.length ? driveAssets.images[0].url : '';
-  const modelos = readRows(ss.getSheetByName('Modelos_Missa'), r => ({
-    id: String(r[0] || ''),
-    nome: String(r[1] || ''),
-    tipo: String(r[2] || 'PADRAO'),
-    imagemEvangelhoUrl: resolveImageReferenceToDataUrl(r[3], driveAssets.images, defaultBg),
-    salmoRefrao: String(r[4] || ''),
-    salmoEstrofes: safeJson(r[5], []),
-    leituras: safeJson(r[6], []),
-    oracaoEucaristicaId: String(r[7] || 'OE-II'),
-    oracoesIds: safeJson(r[8], []),
-    musicasFixasIds: safeJson(r[9], [])
-  })).filter(m => m.id && m.nome);
-
-  const playlists = readRows(ss.getSheetByName('Playlists'), r => ({
-    id: String(r[0] || ''),
-    nome: String(r[1] || ''),
-    modeloId: String(r[2] || 'MOD-SEMANA'),
-    imagemEvangelhoUrl: resolveImageReferenceToDataUrl(r[3], driveAssets.images, ''),
-    musicaIds: safeJson(r[4], [])
-  })).filter(p => p.id && p.nome);
-
-  const recados = readRows(ss.getSheetByName('Recados'), r => ({
-    id: String(r[0] || ''),
-    titulo: String(r[1] || ''),
-    texto: String(r[2] || ''),
-    ativo: String(r[3] || 'SIM').toUpperCase() !== 'NAO'
-  })).filter(rec => rec.id && rec.texto);
-
-  return {
-    syncedAt: new Date().toISOString(),
-    config,
-    musicas,
-    oracoesFixas,
-    oracoesEucaristicas,
-    modelos,
-    playlists,
-    recados,
-    imagensDrive: driveAssets.images
-  };
+/* Modal de Busca */
+.modal-backdrop {
+  display: none; position: fixed; inset: 0; background: rgba(2,6,23,0.82);
+  z-index: 100; align-items: center; justify-content: center; padding: 16px;
+}
+.modal-backdrop.open { display: flex; }
+.modal-box {
+  width: min(620px, 95vw); max-height: 85vh; overflow-y: auto;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px;
+}
+.modal-box h3 { margin-bottom: 10px; font-size: 16px; color: var(--gold-1); }
+.modal-search-row { display: flex; gap: 8px; margin-bottom: 12px; }
+.modal-search-row input {
+  flex: 1; background: var(--card); border: 1px solid var(--border); color: var(--text);
+  padding: 10px 12px; border-radius: 10px; font-size: 13px;
+}
+.search-result-item {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  padding: 10px 12px; border-radius: 10px; background: var(--card);
+  border: 1px solid var(--border); margin-bottom: 8px;
 }
 
-function ensureSheetsInitialized() {
-  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
-  getOrCreateSheet(ss, 'Config_Padrao', ['Chave', 'Valor', 'Descricao']);
-  getOrCreateSheet(ss, 'Musicas', ['ID', 'Titulo', 'Interprete', 'Momento', 'Tags', 'Refrao', 'Estrofes_JSON', 'Slides_JSON', 'Atualizado_Em']);
-  getOrCreateSheet(ss, 'Oracoes_Fixas', ['ID', 'Titulo', 'Categoria', 'Obrigatoria', 'Slides_JSON']);
-  getOrCreateSheet(ss, 'Oracoes_Eucaristicas', ['ID', 'Nome', 'Respostas_JSON']);
-  getOrCreateSheet(ss, 'Modelos_Missa', ['ID', 'Nome_Celebracao', 'Tipo_Modelo', 'Imagem_Evangelho_Url', 'Salmo_Refrao', 'Salmo_Estrofes_JSON', 'Leituras_JSON', 'Oracao_Eucaristica_Id', 'Oracoes_Ids_JSON', 'Musicas_Fixas_Ids_JSON', 'Atualizado_Em']);
-  getOrCreateSheet(ss, 'Playlists', ['ID', 'Nome_Horario', 'Modelo_Id', 'Imagem_Evangelho_Url', 'Musicas_Ids_JSON', 'Atualizado_Em']);
-  getOrCreateSheet(ss, 'Recados', ['ID', 'Titulo', 'Texto', 'Ativo', 'Atualizado_Em']);
+/* Telão */
+#telao-body {
+  width: 100vw; height: 100vh; background: #05080f center/cover no-repeat;
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  position: relative; overflow: hidden; cursor: pointer;
 }
-
-function getOrCreateSheet(ss, name, headers) {
-  let sh = ss.getSheetByName(name);
-  if (!sh) { sh = ss.insertSheet(name); sh.appendRow(headers); }
-  return sh;
+#telao-overlay { position: absolute; inset: 0; background: #000; opacity: .55; z-index: 1; }
+#telao-text {
+  position: relative; z-index: 2; max-width: 90vw; font-size: clamp(32px, 4.2vw, 64px);
+  font-weight: 700; line-height: 1.3; white-space: pre-line;
+  text-shadow: 0 4px 24px rgba(0,0,0,.9);
 }
-
-function splitLongStanza(text) {
-  const lines = String(text || '').split('\n').map(l => l.trim()).filter(Boolean);
-  if (!lines.length) return [];
-  if (lines.length <= 4 && lines.join(' ').length <= 190) return [lines.join('\n')];
-  const chunks = [];
-  let cur = [], chars = 0;
-  lines.forEach(line => {
-    if (cur.length >= 4 || (cur.length >= 2 && chars + line.length > 180)) {
-      chunks.push(cur.join('\n'));
-      cur = []; chars = 0;
-    }
-    cur.push(line); chars += line.length;
-  });
-  if (cur.length) chunks.push(cur.join('\n'));
-  return chunks;
+#telao-clock {
+  position: fixed; top: 24px; right: 32px; z-index: 3; font-size: 26px; font-weight: 700;
+  background: rgba(7,11,20,.55); padding: 6px 14px; border-radius: 8px; display: none;
 }
-
-function buildAlternatingSequence(refrao, estrofes) {
-  const refClean = String(refrao || '').trim();
-  const estList = Array.isArray(estrofes) ? estrofes.map(e => String(e || '').trim()).filter(Boolean) : [];
-  if (!refClean && !estList.length) return [];
-  if (!refClean) {
-    const out = [];
-    estList.forEach((e, idx) => {
-      const parts = splitLongStanza(e);
-      parts.forEach((p, pi) => out.push({ tipo: 'estrofe', rotulo: `Estrofe ${idx + 1}${parts.length > 1 ? ` (${pi + 1}/${parts.length})` : ''}`, texto: p }));
-    });
-    return out;
-  }
-  if (!estList.length) return [{ tipo: 'refrao', rotulo: 'Refrão', texto: refClean }];
-  const seq = [];
-  estList.forEach((e, idx) => {
-    seq.push({ tipo: 'refrao', rotulo: 'Refrão', texto: refClean });
-    const parts = splitLongStanza(e);
-    parts.forEach((p, pi) => seq.push({ tipo: 'estrofe', rotulo: `Estrofe ${idx + 1}${parts.length > 1 ? ` (${pi + 1}/${parts.length})` : ''}`, texto: p }));
-  });
-  seq.push({ tipo: 'refrao', rotulo: 'Refrão', texto: refClean });
-  return seq;
-}
-
-function getOrCreateAppDriveFolder() {
-  try {
-    const parentIter = DriveApp.getFoldersByName(PARENT_FOLDER_NAME);
-    const parent = parentIter.hasNext() ? parentIter.next() : null;
-    if (parent) {
-      const iter = parent.getFoldersByName(SUBFOLDER_NAME);
-      return iter.hasNext() ? iter.next() : parent.createFolder(SUBFOLDER_NAME);
-    }
-    const rootIter = DriveApp.getFoldersByName(SUBFOLDER_NAME);
-    return rootIter.hasNext() ? rootIter.next() : DriveApp.createFolder(SUBFOLDER_NAME);
-  } catch (e) { return null; }
-}
-
-function getDriveAssets() {
-  try {
-    const folder = getOrCreateAppDriveFolder();
-    if (!folder) return { images: [], parishLogoDataUrl: '' };
-    const files = folder.getFiles();
-    const list = [];
-    let parishLogoDataUrl = '';
-    while (files.hasNext()) {
-      const f = files.next();
-      const mime = f.getMimeType() || '';
-      if (mime.indexOf('image/') === 0) {
-        const name = f.getName();
-        const blob = f.getBlob();
-        const dataUrl = `data:${mime};base64,${Utilities.base64Encode(blob.getBytes())}`;
-        if (name.toLowerCase() === FIXED_PARISH_LOGO_FILENAME.toLowerCase()) parishLogoDataUrl = dataUrl;
-        else list.push({ id: f.getId(), nome: name, url: dataUrl });
-      }
-    }
-    list.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
-    return { images: list, parishLogoDataUrl };
-  } catch (e) { return { images: [], parishLogoDataUrl: '' }; }
-}
-
-function resolveImageReferenceToDataUrl(refVal, driveImages, fallbackUrl) {
-  const clean = String(refVal || '').trim();
-  if (!clean) return fallbackUrl || '';
-  if (clean.indexOf('data:image/') === 0) return clean;
-  const found = (driveImages || []).find(im => im.id === clean || im.nome === clean);
-  if (found) return found.url;
-  if (clean.indexOf('http') === 0 && clean.indexOf('lh3.googleusercontent.com') === -1) return clean;
-  return fallbackUrl || '';
-}
-
-function readRows(sheet, mapper) {
-  if (!sheet || sheet.getLastRow() <= 1) return [];
-  return sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).getValues().map(mapper);
-}
-
-function safeJson(raw, fallback) {
-  if (!raw) return fallback;
-  if (typeof raw !== 'string') return raw;
-  try { return JSON.parse(raw); } catch (e) { return fallback; }
+#telao-hint {
+  position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 4;
+  font-size: 12px; color: rgba(255,255,255,.55); background: rgba(0,0,0,.5);
+  padding: 6px 12px; border-radius: 999px; transition: opacity .4s;
 }
