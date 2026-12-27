@@ -1,4 +1,5 @@
-const API_URL = 'https://script.google.com/macros/s/AKfycbzu9SJzGSrGuuQuAAuhlUvEww462t0l29TzeilAhuTHaAH-nIesl24eFB6Gs83KjCzaNA/exec?action=getData';
+const API_BASE = 'https://script.google.com/macros/s/AKfycbzu9SJzGSrGuuQuAAuhlUvEww462t0l29TzeilAhuTHaAH-nIesl24eFB6Gs83KjCzaNA/exec';
+const API_URL = API_BASE + '?action=getData';
 const DB_KEY = 'VIGIAI_DB_LOCAL_V2';
 const STATE_KEY = 'VIGIAI_STATE_V2';
 const SYNC_META_KEY = 'VIGIAI_SYNC_META_V2';
@@ -27,7 +28,12 @@ let estado = {
   mostrarRelogio: false
 };
 
-let abaSecretaria = 'resumo';
+let abaSecretaria = 'playlists';
+let selPlaylistId = '';
+let selMusicaId = '';
+let selModeloId = '';
+let selRecadoId = '';
+let syncOnlineOk = false;
 
 try {
   const dbSalvo = localStorage.getItem(DB_KEY);
@@ -51,13 +57,40 @@ function atualizarStatusSync(texto, ok) {
   el.className = 'sync-status ' + (ok ? 'ok' : 'wait');
 }
 
+function toastSec(msg, isError) {
+  const el = document.getElementById('sec-toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.style.background = isError ? '#dc2626' : '#16a34a';
+  el.style.display = 'block';
+  setTimeout(() => { el.style.display = 'none'; }, 3200);
+}
+
+async function enviarPost(action, payload) {
+  try {
+    const resp = await fetch(API_BASE, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action, payload })
+    });
+    const res = await resp.json();
+    if (!res || !res.ok) throw new Error(res?.message || 'Erro ao salvar no Sheets');
+    toastSec('Salvo na planilha com sucesso!');
+    await sincronizarDados();
+    return res;
+  } catch (err) {
+    toastSec('Erro ao salvar: ' + err.message, true);
+    return { ok: false, message: err.message };
+  }
+}
+
 async function sincronizarDados() {
   const metaAnterior = lerMetaSync();
   atualizarStatusSync('● Sincronizando...', false);
 
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 20000);
+    const timer = setTimeout(() => controller.abort(), 25000);
 
     const resp = await fetch(`${API_URL}&t=${Date.now()}`, {
       method: 'GET',
@@ -78,19 +111,18 @@ async function sincronizarDados() {
 
     const agora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
     salvarMetaSync({ lastSync: agora, ok: true });
+    syncOnlineOk = true;
 
-    if (!estado.playlistId && db.playlists?.length) {
-      estado.playlistId = db.playlists[0].id;
-    }
-
+    if (!estado.playlistId && db.playlists?.length) estado.playlistId = db.playlists[0].id;
     atualizarStatusSync(`● Atualizado (${agora})`, true);
     renderizar();
   } catch (err) {
+    syncOnlineOk = false;
     console.warn('Falha ao sincronizar com Apps Script:', err);
     if (metaAnterior.lastSync && (db.musicas?.length || db.modelos?.length)) {
       atualizarStatusSync(`● Base local (${metaAnterior.lastSync})`, false);
     } else {
-      atualizarStatusSync(`● Sem conexão (${err.name === 'AbortError' ? 'tempo esgotado' : 'erro API'})`, false);
+      atualizarStatusSync(`● Sem conexão (${err.name === 'AbortError' ? 'timeout' : 'erro API'})`, false);
     }
     renderizar();
   }
@@ -104,6 +136,281 @@ function baixarBackupLocal() {
   a.download = `vigiai-backup-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+function mudarAbaSecretaria(aba, btn) {
+  abaSecretaria = aba;
+  document.querySelectorAll('.sec-tab').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  renderizarSecretaria();
+}
+
+function escHtml(str) {
+  return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function renderizarSecretaria() {
+  const box = document.getElementById('secretaria-conteudo');
+  if (!box) return;
+
+  if (abaSecretaria === 'playlists') {
+    const pls = db.playlists || [];
+    if (!selPlaylistId && pls.length) selPlaylistId = pls[0].id;
+    const atual = pls.find(p => p.id === selPlaylistId) || { id: '', nome: '', modeloId: (db.modelos?.[0]?.id || 'MOD-SEMANA'), musicaIds: [] };
+    const musicas = db.musicas || [];
+    const modelos = db.modelos || [];
+
+    box.innerHTML = `
+      <div class="sec-grid-2">
+        <div class="sec-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <strong style="color:#fde68a;">Horários / Playlists (${pls.length})</strong>
+            <button class="btn-blue" onclick="selPlaylistId='NEW';renderizarSecretaria()">+ Novo</button>
+          </div>
+          ${pls.map(p => `
+            <div class="sec-list-item ${p.id === selPlaylistId ? 'active' : ''}" onclick="selPlaylistId='${escHtml(p.id)}';renderizarSecretaria()">
+              <div>
+                <div style="font-weight:700;font-size:13px;">${escHtml(p.nome)}</div>
+                <div style="font-size:11px;color:#94a3b8;">Modelo: ${escHtml(p.modeloId)} • ${(p.musicaIds || []).length} músicas</div>
+              </div>
+            </div>
+          `).join('') || '<p style="color:#94a3b8;font-size:12px;">Nenhuma playlist cadastrada.</p>'}
+        </div>
+
+        <div class="sec-card">
+          <h3 style="color:#fde68a;margin-bottom:12px;">${atual.id ? 'Editar Horário / Playlist' : 'Nova Playlist'}</h3>
+          <div class="form-group">
+            <label>Nome do Horário (ex: Domingo — 09h00)</label>
+            <input id="pl-nome" value="${escHtml(atual.nome)}" />
+          </div>
+          <div class="form-group">
+            <label>Modelo de Missa</label>
+            <select id="pl-modelo">
+              ${modelos.map(m => `<option value="${escHtml(m.id)}" ${m.id === atual.modeloId ? 'selected' : ''}>${escHtml(m.nome)} (${escHtml(m.id)})</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Músicas da Celebração</label>
+            <div style="max-height:280px;overflow-y:auto;padding-right:4px;">
+              ${musicas.map(m => `
+                <label class="chk-row">
+                  <input type="checkbox" class="pl-mus-chk" value="${escHtml(m.id)}" ${(atual.musicaIds || []).includes(m.id) ? 'checked' : ''} />
+                  <span><strong>${escHtml(m.titulo)}</strong> <span style="color:#94a3b8;">(${escHtml(m.momento)})</span></span>
+                </label>
+              `).join('')}
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;justify-content:space-between;margin-top:14px;">
+            <div>
+              ${atual.id ? `<button class="btn-danger" onclick="excluirPlaylistSec('${escHtml(atual.id)}')">Excluir</button>` : ''}
+            </div>
+            <button class="btn-green" onclick="salvarPlaylistSec('${escHtml(atual.id)}')">Salvar Playlist no Sheets</button>
+          </div>
+        </div>
+      </div>`;
+  } else if (abaSecretaria === 'musicas') {
+    const musicas = db.musicas || [];
+    if (!selMusicaId && musicas.length) selMusicaId = musicas[0].id;
+    const atual = musicas.find(m => m.id === selMusicaId) || { id: '', titulo: '', interprete: '', momento: 'Entrada', tags: '', refrao: '', estrofes: [] };
+
+    box.innerHTML = `
+      <div class="sec-grid-2">
+        <div class="sec-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <strong style="color:#fde68a;">Acervo de Músicas (${musicas.length})</strong>
+            <button class="btn-blue" onclick="selMusicaId='NEW';renderizarSecretaria()">+ Nova</button>
+          </div>
+          <div style="max-height:520px;overflow-y:auto;">
+            ${musicas.map(m => `
+              <div class="sec-list-item ${m.id === selMusicaId ? 'active' : ''}" onclick="selMusicaId='${escHtml(m.id)}';renderizarSecretaria()">
+                <div>
+                  <div style="font-weight:700;font-size:13px;">${escHtml(m.titulo)}</div>
+                  <div style="font-size:11px;color:#94a3b8;">${escHtml(m.momento)} • ${escHtml(m.interprete)}</div>
+                </div>
+              </div>
+            `).join('') || '<p style="color:#94a3b8;font-size:12px;">Nenhuma música cadastrada.</p>'}
+          </div>
+        </div>
+
+        <div class="sec-card">
+          <h3 style="color:#fde68a;margin-bottom:12px;">${atual.id ? 'Editar Música' : 'Cadastrar Nova Música'}</h3>
+          <div class="form-group"><label>Título</label><input id="mus-titulo" value="${escHtml(atual.titulo)}" /></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div class="form-group"><label>Intérprete / Comunidade</label><input id="mus-interprete" value="${escHtml(atual.interprete)}" /></div>
+            <div class="form-group">
+              <label>Momento Litúrgico</label>
+              <select id="mus-momento">
+                ${['Entrada','Ato Penitencial','Glória','Aclamação ao Evangelho','Ofertório','Santo','Comunhão','Final / Mariano','Geral'].map(mo => `<option value="${mo}" ${mo === atual.momento ? 'selected' : ''}>${mo}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="form-group"><label>Refrão</label><textarea id="mus-refrao">${escHtml(atual.refrao)}</textarea></div>
+          <div class="form-group">
+            <label>Estrofes (separe cada estrofe por uma linha em branco)</label>
+            <textarea id="mus-estrofes" style="min-height:140px;">${escHtml((atual.estrofes || []).join('\n\n'))}</textarea>
+          </div>
+          <div style="display:flex;gap:8px;justify-content:space-between;margin-top:14px;">
+            <div>
+              ${atual.id ? `<button class="btn-danger" onclick="excluirMusicaSec('${escHtml(atual.id)}')">Excluir</button>` : ''}
+            </div>
+            <button class="btn-green" onclick="salvarMusicaSec('${escHtml(atual.id)}')">Salvar Música no Sheets</button>
+          </div>
+        </div>
+      </div>`;
+  } else if (abaSecretaria === 'modelos') {
+    const modelos = db.modelos || [];
+    if (!selModeloId && modelos.length) selModeloId = modelos[0].id;
+    const atual = modelos.find(m => m.id === selModeloId) || { id: 'MOD-SEMANA', nome: 'Modelo da Semana', salmoRefrao: '', salmoEstrofes: [], leituras: [], oracaoEucaristicaId: 'OE-II' };
+    const leituras = Array.isArray(atual.leituras) ? atual.leituras : [];
+    const l1 = leituras.find(l => (l.titulo || '').includes('1ª')) || { titulo: '1ª Leitura', referencia: '', texto: '' };
+    const l2 = leituras.find(l => (l.titulo || '').includes('2ª')) || { titulo: '2ª Leitura', referencia: '', texto: '' };
+    const ev = leituras.find(l => (l.titulo || '').toLowerCase().includes('evangelho')) || { titulo: 'Evangelho', referencia: '', texto: '' };
+
+    box.innerHTML = `
+      <div class="sec-card">
+        <div style="display:flex;gap:10px;align-items:center;margin-bottom:14px;">
+          <strong style="color:#fde68a;">Modelo:</strong>
+          <select style="max-width:320px;" onchange="selModeloId=this.value;renderizarSecretaria()">
+            ${modelos.map(m => `<option value="${escHtml(m.id)}" ${m.id === atual.id ? 'selected' : ''}>${escHtml(m.nome)} (${escHtml(m.id)})</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group"><label>Nome da Celebração</label><input id="mod-nome" value="${escHtml(atual.nome)}" /></div>
+        <div class="form-group"><label>Salmo — Refrão</label><textarea id="mod-salmo-ref">${escHtml(atual.salmoRefrao)}</textarea></div>
+        <div class="form-group"><label>Salmo — Estrofes (separe por linha em branco)</label><textarea id="mod-salmo-est">${escHtml((atual.salmoEstrofes || []).join('\n\n'))}</textarea></div>
+        <div class="form-group"><label>1ª Leitura — Referência</label><input id="mod-l1-ref" value="${escHtml(l1.referencia)}" /></div>
+        <div class="form-group"><label>1ª Leitura — Texto</label><textarea id="mod-l1-txt">${escHtml(l1.texto)}</textarea></div>
+        <div class="form-group"><label>2ª Leitura — Referência</label><input id="mod-l2-ref" value="${escHtml(l2.referencia)}" /></div>
+        <div class="form-group"><label>2ª Leitura — Texto</label><textarea id="mod-l2-txt">${escHtml(l2.texto)}</textarea></div>
+        <div class="form-group"><label>Evangelho — Referência</label><input id="mod-ev-ref" value="${escHtml(ev.referencia)}" /></div>
+        <div class="form-group"><label>Evangelho — Texto</label><textarea id="mod-ev-txt">${escHtml(ev.texto)}</textarea></div>
+        <div style="text-align:right;">
+          <button class="btn-green" onclick="salvarModeloSec('${escHtml(atual.id)}')">Salvar Modelo no Sheets</button>
+        </div>
+      </div>`;
+  } else if (abaSecretaria === 'recados') {
+    const recados = db.recados || [];
+    if (!selRecadoId && recados.length) selRecadoId = recados[0].id;
+    const atual = recados.find(r => r.id === selRecadoId) || { id: '', titulo: '', texto: '', ativo: true };
+
+    box.innerHTML = `
+      <div class="sec-grid-2">
+        <div class="sec-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <strong style="color:#fde68a;">Avisos Paroquiais (${recados.length})</strong>
+            <button class="btn-blue" onclick="selRecadoId='NEW';renderizarSecretaria()">+ Novo</button>
+          </div>
+          ${recados.map(r => `
+            <div class="sec-list-item ${r.id === selRecadoId ? 'active' : ''}" onclick="selRecadoId='${escHtml(r.id)}';renderizarSecretaria()">
+              <div>
+                <div style="font-weight:700;font-size:13px;color:${r.ativo ? '#4ade80' : '#94a3b8'};">${escHtml(r.titulo)}</div>
+                <div style="font-size:11px;color:#94a3b8;">${r.ativo ? 'Ativo no telão' : 'Inativo'}</div>
+              </div>
+            </div>
+          `).join('') || '<p style="color:#94a3b8;font-size:12px;">Nenhum aviso cadastrado.</p>'}
+        </div>
+        <div class="sec-card">
+          <h3 style="color:#fde68a;margin-bottom:12px;">${atual.id ? 'Editar Aviso' : 'Novo Aviso Paroquial'}</h3>
+          <div class="form-group"><label>Título do Aviso</label><input id="rec-titulo" value="${escHtml(atual.titulo)}" /></div>
+          <div class="form-group"><label>Texto</label><textarea id="rec-texto" style="min-height:140px;">${escHtml(atual.texto)}</textarea></div>
+          <label class="chk-row" style="max-width:220px;">
+            <input type="checkbox" id="rec-ativo" ${atual.ativo !== false ? 'checked' : ''} />
+            <span>Exibir no roteiro da missa</span>
+          </label>
+          <div style="display:flex;gap:8px;justify-content:space-between;margin-top:14px;">
+            <div>
+              ${atual.id ? `<button class="btn-danger" onclick="excluirRecadoSec('${escHtml(atual.id)}')">Excluir</button>` : ''}
+            </div>
+            <button class="btn-green" onclick="salvarRecadoSec('${escHtml(atual.id)}')">Salvar Aviso no Sheets</button>
+          </div>
+        </div>
+      </div>`;
+  } else if (abaSecretaria === 'config') {
+    const cfg = db.config || {};
+    box.innerHTML = `
+      <div class="sec-card" style="max-width:560px;">
+        <h3 style="color:#fde68a;margin-bottom:14px;">Configurações Visuais do Telão</h3>
+        <div class="form-group"><label>Cor do Refrão (Hex)</label><input id="cfg-cor-refrao" value="${escHtml(cfg.corRefrao || '#FDE68A')}" /></div>
+        <div class="form-group"><label>Cor do Texto (Hex)</label><input id="cfg-cor-texto" value="${escHtml(cfg.corTexto || '#FFFFFF')}" /></div>
+        <div class="form-group"><label>Tamanho da Fonte (px)</label><input id="cfg-fonte-px" type="number" value="${escHtml(cfg.tamanhoFontePx || 54)}" /></div>
+        <div class="form-group"><label>Visibilidade do Fundo (%)</label><input id="cfg-vis-fundo" type="number" value="${escHtml(cfg.visibilidadeFundoPct || 40)}" /></div>
+        <button class="btn-green" onclick="salvarConfigSec()">Salvar Configurações no Sheets</button>
+      </div>`;
+  }
+}
+
+async function salvarPlaylistSec(id) {
+  const nome = document.getElementById('pl-nome').value.trim();
+  const modeloId = document.getElementById('pl-modelo').value;
+  const musicaIds = Array.from(document.querySelectorAll('.pl-mus-chk:checked')).map(c => c.value);
+  if (!nome) return toastSec('Informe o nome do horário.', true);
+  const res = await enviarPost('savePlaylist', { id: id === 'NEW' ? '' : id, nome, modeloId, musicaIds });
+  if (res.ok && res.id) selPlaylistId = res.id;
+}
+async function excluirPlaylistSec(id) {
+  if (!confirm('Excluir este horário?')) return;
+  await enviarPost('deletePlaylist', { id });
+  selPlaylistId = '';
+}
+async function salvarMusicaSec(id) {
+  const titulo = document.getElementById('mus-titulo').value.trim();
+  if (!titulo) return toastSec('Informe o título da música.', true);
+  const estrofes = document.getElementById('mus-estrofes').value.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
+  const res = await enviarPost('saveMusica', {
+    id: id === 'NEW' ? '' : id,
+    titulo,
+    interprete: document.getElementById('mus-interprete').value.trim() || 'Diversos',
+    momento: document.getElementById('mus-momento').value,
+    refrao: document.getElementById('mus-refrao').value.trim(),
+    estrofes
+  });
+  if (res.ok && res.id) selMusicaId = res.id;
+}
+async function excluirMusicaSec(id) {
+  if (!confirm('Excluir esta música?')) return;
+  await enviarPost('deleteMusica', { id });
+  selMusicaId = '';
+}
+async function salvarModeloSec(id) {
+  const modAtual = (db.modelos || []).find(m => m.id === id) || {};
+  const salmoEstrofes = document.getElementById('mod-salmo-est').value.split(/\n\s*\n/).map(s => s.trim()).filter(Boolean);
+  const leituras = [
+    { titulo: '1ª Leitura', referencia: document.getElementById('mod-l1-ref').value.trim(), texto: document.getElementById('mod-l1-txt').value.trim() },
+    { titulo: '2ª Leitura', referencia: document.getElementById('mod-l2-ref').value.trim(), texto: document.getElementById('mod-l2-txt').value.trim() },
+    { titulo: 'Evangelho', referencia: document.getElementById('mod-ev-ref').value.trim(), texto: document.getElementById('mod-ev-txt').value.trim() }
+  ];
+  await enviarPost('saveModelo', {
+    ...modAtual,
+    id,
+    nome: document.getElementById('mod-nome').value.trim(),
+    salmoRefrao: document.getElementById('mod-salmo-ref').value.trim(),
+    salmoEstrofes,
+    leituras
+  });
+}
+async function salvarRecadoSec(id) {
+  const titulo = document.getElementById('rec-titulo').value.trim();
+  const texto = document.getElementById('rec-texto').value.trim();
+  if (!titulo || !texto) return toastSec('Preencha título e texto do aviso.', true);
+  const res = await enviarPost('saveRecado', {
+    id: id === 'NEW' ? '' : id,
+    titulo,
+    texto,
+    ativo: document.getElementById('rec-ativo').checked
+  });
+  if (res.ok && res.id) selRecadoId = res.id;
+}
+async function excluirRecadoSec(id) {
+  if (!confirm('Excluir este aviso?')) return;
+  await enviarPost('deleteRecado', { id });
+  selRecadoId = '';
+}
+async function salvarConfigSec() {
+  await enviarPost('saveConfig', {
+    corRefrao: document.getElementById('cfg-cor-refrao').value.trim(),
+    corTexto: document.getElementById('cfg-cor-texto').value.trim(),
+    tamanhoFontePx: Number(document.getElementById('cfg-fonte-px').value) || 54,
+    visibilidadeFundoPct: Number(document.getElementById('cfg-vis-fundo').value) || 40
+  });
 }
 
 function getPlaylistAtual() {
@@ -146,59 +453,6 @@ function escolherMissa(id) {
   const pop = document.getElementById('mass-popover');
   if (pop) pop.classList.remove('open');
   emitirEstado();
-}
-
-function mudarAbaSecretaria(aba, btn) {
-  abaSecretaria = aba;
-  document.querySelectorAll('.sec-tab').forEach(b => b.classList.remove('active'));
-  if (btn) btn.classList.add('active');
-  renderizarSecretaria();
-}
-
-function renderizarSecretaria() {
-  const box = document.getElementById('secretaria-conteudo');
-  if (!box) return;
-
-  if (abaSecretaria === 'resumo') {
-    const meta = lerMetaSync();
-    box.innerHTML = `
-      <h2 style="color:#fde68a;margin-bottom:6px;">Resumo do Banco de Dados</h2>
-      <p style="color:#94a3b8;font-size:13px;margin-bottom:18px;">
-        Base local no navegador ${meta.lastSync ? `(última sync: ${meta.lastSync})` : '(aguardando primeira sync)'}.
-      </p>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;">
-        <div class="sec-card"><div style="font-size:12px;color:#94a3b8;font-weight:700;">Músicas no Acervo</div><div style="font-size:32px;color:#fde68a;font-weight:800;margin-top:4px;">${(db.musicas || []).length}</div></div>
-        <div class="sec-card"><div style="font-size:12px;color:#94a3b8;font-weight:700;">Horários (Playlists)</div><div style="font-size:32px;color:#fde68a;font-weight:800;margin-top:4px;">${(db.playlists || []).length}</div></div>
-        <div class="sec-card"><div style="font-size:12px;color:#94a3b8;font-weight:700;">Modelos de Missa</div><div style="font-size:32px;color:#fde68a;font-weight:800;margin-top:4px;">${(db.modelos || []).length}</div></div>
-        <div class="sec-card"><div style="font-size:12px;color:#94a3b8;font-weight:700;">Avisos Ativos</div><div style="font-size:32px;color:#fde68a;font-weight:800;margin-top:4px;">${(db.recados || []).filter(r => r.ativo).length}</div></div>
-      </div>`;
-  } else if (abaSecretaria === 'musicas') {
-    box.innerHTML = (db.musicas || []).map(m => `
-      <div class="sec-card">
-        <div style="font-weight:700;color:#fde68a;">${m.titulo}</div>
-        <div style="font-size:12px;color:#94a3b8;margin-top:2px;">${m.momento} • ${m.interprete}</div>
-        <div style="font-size:12px;color:#cbd5e1;margin-top:8px;white-space:pre-line;">${(m.refrao || '').slice(0, 180)}</div>
-      </div>`).join('') || '<p style="color:#94a3b8;">Nenhuma música carregada.</p>';
-  } else if (abaSecretaria === 'playlists') {
-    box.innerHTML = (db.playlists || []).map(p => `
-      <div class="sec-card">
-        <div style="font-weight:700;color:#7dd3fc;">${p.nome}</div>
-        <div style="font-size:12px;color:#94a3b8;margin-top:2px;">Modelo: ${p.modeloId} • Músicas vinculadas: ${(p.musicaIds || []).length}</div>
-      </div>`).join('') || '<p style="color:#94a3b8;">Nenhum horário cadastrado.</p>';
-  } else if (abaSecretaria === 'modelos') {
-    box.innerHTML = (db.modelos || []).map(mod => `
-      <div class="sec-card">
-        <div style="font-weight:700;color:#fde68a;">${mod.nome} (${mod.id})</div>
-        <div style="font-size:12px;color:#94a3b8;margin-top:4px;">Salmo: ${mod.salmoRefrao || '—'}</div>
-        <div style="font-size:12px;color:#94a3b8;margin-top:2px;">Leituras: ${(mod.leituras || []).map(l => l.titulo).join(', ') || '—'}</div>
-      </div>`).join('') || '<p style="color:#94a3b8;">Nenhum modelo carregado.</p>';
-  } else if (abaSecretaria === 'recados') {
-    box.innerHTML = (db.recados || []).map(r => `
-      <div class="sec-card">
-        <div style="font-weight:700;color:${r.ativo ? '#4ade80' : '#94a3b8'};">${r.titulo} ${r.ativo ? '(Ativo)' : '(Inativo)'}</div>
-        <div style="font-size:12.5px;color:#cbd5e1;margin-top:4px;white-space:pre-line;">${r.texto}</div>
-      </div>`).join('') || '<p style="color:#94a3b8;">Nenhum aviso cadastrado.</p>';
-  }
 }
 
 function montarRoteiroCompleto() {
@@ -338,10 +592,10 @@ function renderizarBuscaLocal() {
     (achados.map(m => `
       <div class="search-result-item">
         <div>
-          <div style="font-weight:700;font-size:13px;">${m.titulo}</div>
-          <div style="font-size:11px;color:#94a3b8;">${m.interprete} • ${m.momento}</div>
+          <div style="font-weight:700;font-size:13px;">${escHtml(m.titulo)}</div>
+          <div style="font-size:11px;color:#94a3b8;">${escHtml(m.interprete)} • ${escHtml(m.momento)}</div>
         </div>
-        <button class="btn-green" onclick="projetarMusicaDireta('${m.id}')">Projetar</button>
+        <button class="btn-green" onclick="projetarMusicaDireta('${escHtml(m.id)}')">Projetar</button>
       </div>
     `).join('') || '<p style="color:#94a3b8;font-size:12px;">Não encontrada no acervo local. Clique em <b>Buscar na Internet</b>.</p>');
 }
@@ -369,10 +623,8 @@ async function buscarMusicaNaInternet() {
   if (!q || !box) return;
 
   box.innerHTML = '<p style="color:#fde68a;font-size:12px;">Buscando música na internet...</p>';
-  const baseApi = API_URL.split('?')[0];
-
   try {
-    const resp = await fetch(`${baseApi}?action=searchOnline&q=${encodeURIComponent(q)}&t=${Date.now()}`);
+    const resp = await fetch(`${API_BASE}?action=searchOnline&q=${encodeURIComponent(q)}&t=${Date.now()}`);
     const lista = await resp.json();
 
     if (!Array.isArray(lista) || !lista.length) {
@@ -384,10 +636,10 @@ async function buscarMusicaNaInternet() {
       lista.map(it => `
         <div class="search-result-item">
           <div>
-            <div style="font-weight:700;font-size:13px;">${it.titulo}</div>
-            <div style="font-size:11px;color:#94a3b8;">${it.interprete}</div>
+            <div style="font-weight:700;font-size:13px;">${escHtml(it.titulo)}</div>
+            <div style="font-size:11px;color:#94a3b8;">${escHtml(it.interprete)}</div>
           </div>
-          <button class="btn-green" onclick="baixarEProjetarTemporario('${it.titulo.replace(/'/g, "\\'")}', '${it.interprete.replace(/'/g, "\\'")}')">Projetar 1 Slide</button>
+          <button class="btn-green" onclick="baixarEProjetarTemporario('${escHtml(it.titulo).replace(/'/g, "\\'")}', '${escHtml(it.interprete).replace(/'/g, "\\'")}')">Projetar 1 Slide</button>
         </div>
       `).join('');
   } catch (err) {
@@ -396,15 +648,13 @@ async function buscarMusicaNaInternet() {
 }
 
 async function baixarEProjetarTemporario(titulo, interprete) {
-  const baseApi = API_URL.split('?')[0];
   try {
-    const resp = await fetch(`${baseApi}?action=getLyrics&titulo=${encodeURIComponent(titulo)}&interprete=${encodeURIComponent(interprete)}&t=${Date.now()}`);
+    const resp = await fetch(`${API_BASE}?action=getLyrics&titulo=${encodeURIComponent(titulo)}&interprete=${encodeURIComponent(interprete)}&t=${Date.now()}`);
     const res = await resp.json();
     if (!res || !res.ok || !res.letra) {
       alert('Não foi possível obter a letra completa automaticamente para "' + titulo + '".');
       return;
     }
-
     fecharModalBusca();
     estado = {
       ...estado,
@@ -474,8 +724,9 @@ function renderizar() {
   const corRef = (db.config && db.config.corRefrao) || '#FDE68A';
   const corTxt = (db.config && db.config.corTexto) || '#FFFFFF';
 
+  // Corrige o bug: só mostra Base Local se a sincronização online NÃO estiver ok
   const meta = lerMetaSync();
-  if (meta.lastSync && (db.musicas?.length || db.modelos?.length)) {
+  if (!syncOnlineOk && meta.lastSync && (db.musicas?.length || db.modelos?.length)) {
     atualizarStatusSync(`● Base local (${meta.lastSync})`, false);
   }
 
@@ -487,8 +738,8 @@ function renderizar() {
   if (lblMass) lblMass.textContent = plAtual ? plAtual.nome : 'Selecionar Missa';
   if (popMass) {
     popMass.innerHTML = (db.playlists || []).map(p => `
-      <button class="mass-option ${plAtual && p.id === plAtual.id ? 'active' : ''}" onclick="escolherMissa('${p.id}')">
-        <span>${p.nome}</span>
+      <button class="mass-option ${plAtual && p.id === plAtual.id ? 'active' : ''}" onclick="escolherMissa('${escHtml(p.id)}')">
+        <span>${escHtml(p.nome)}</span>
         ${plAtual && p.id === plAtual.id ? '<span>●</span>' : ''}
       </button>
     `).join('') || '<div style="padding:10px;color:#94a3b8;font-size:12px;">Sem horários cadastrados</div>';
@@ -498,9 +749,9 @@ function renderizar() {
   if (lista) {
     lista.innerHTML = roteiro.length
       ? roteiro.map(it => `
-          <div class="playlist-item ${estado.itemId === it.id ? 'active' : ''}" onclick="selecionarItem('${it.id}')">
-            <div class="t">${it.titulo}</div>
-            <div class="s">${it.sub}</div>
+          <div class="playlist-item ${estado.itemId === it.id ? 'active' : ''}" onclick="selecionarItem('${escHtml(it.id)}')">
+            <div class="t">${escHtml(it.titulo)}</div>
+            <div class="s">${escHtml(it.sub)}</div>
           </div>
         `).join('')
       : '<p style="color:#94a3b8;font-size:13px;">Aguardando sincronização do banco de dados...</p>';
@@ -512,8 +763,8 @@ function renderizar() {
     document.getElementById('contador-slides').textContent = estado.modo === 'slide' ? `${estado.indice + 1}/${estado.slides.length}` : 'Capa';
     grade.innerHTML = estado.slides.map((s, i) => `
       <div class="slide-card ${s.tipo === 'refrao' ? 'refrao' : 'estrofe'} ${i === estado.indice ? 'active' : ''}" onclick="selecionarSlide(${i})">
-        <div class="slide-label">${s.rotulo || `Slide ${i + 1}`}</div>
-        <div>${estado.isMusic ? String(s.texto || '').toUpperCase() : s.texto}</div>
+        <div class="slide-label">${escHtml(s.rotulo || `Slide ${i + 1}`)}</div>
+        <div>${escHtml(estado.isMusic ? String(s.texto || '').toUpperCase() : s.texto)}</div>
       </div>
     `).join('');
   }
@@ -559,7 +810,7 @@ function renderizar() {
 }
 
 document.addEventListener('keydown', (e) => {
-  if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
   if (e.key === 'ArrowRight') proximoSlide();
   if (e.key === 'ArrowLeft') slideAnterior();
   if (e.key.toLowerCase() === 'b') toggleBlackout();
