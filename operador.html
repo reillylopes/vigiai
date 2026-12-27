@@ -19,10 +19,14 @@
           </button>
           <div class="mass-popover" id="mass-popover"></div>
         </div>
+
+        <div class="sync-wrap">
+          <button onclick="sincronizarDados()">Atualizar Dados</button>
+          <span class="sync-status wait" id="sync-status">● Aguardando sincronização</span>
+        </div>
       </div>
 
       <div class="topbar-actions">
-        <button onclick="sincronizarDados()">Atualizar Dados</button>
         <button class="btn-warn" id="btn-blackout" onclick="toggleBlackout()">Tela Preta</button>
         <button class="btn-blue" onclick="abrirTelao()">Abrir Telão</button>
       </div>
