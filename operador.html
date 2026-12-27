@@ -5,12 +5,74 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Vigiai — Operador</title>
   <link rel="stylesheet" href="styles.css" />
+  <style>
+    .mass-selector-wrap { position: relative; }
+    .mass-selector-btn {
+      background: #161f33; border: 1px solid #263248; color: #fde68a;
+      padding: 8px 14px; border-radius: 10px; font-weight: 700; font-size: 13px;
+      display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+    }
+    .mass-selector-btn:hover { background: #1e2a45; border-color: #c99a2e; }
+    .mass-popover {
+      display: none; position: absolute; top: calc(100% + 6px); left: 0;
+      min-width: 240px; background: #0f1625; border: 1px solid #263248;
+      border-radius: 12px; padding: 6px; z-index: 50;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.6);
+    }
+    .mass-popover.open { display: block; }
+    .mass-option {
+      width: 100%; text-align: left; padding: 10px 12px; border-radius: 8px;
+      border: none; background: transparent; color: #f8fafc; font-size: 13px;
+      cursor: pointer; display: flex; justify-content: space-between; align-items: center;
+    }
+    .mass-option:hover { background: #1e2a45; }
+    .mass-option.active { background: rgba(14,165,233,0.18); color: #7dd3fc; }
+    .left-footer { padding: 10px 12px; border-top: 1px solid #263248; background: #0f1625; }
+    
+    /* Espaço da logo da paróquia abaixo do relógio */
+    .parish-logo-box {
+      margin-top: 16px; padding: 20px 14px; border-radius: 12px;
+      background: #070b14; border: 1px solid #263248;
+      display: flex; align-items: center; justify-content: center;
+      min-height: 150px;
+    }
+    .parish-logo-box img {
+      max-width: 100%; max-height: 140px; object-fit: contain;
+    }
+
+    /* Rodapé com R2AL menor */
+    .rodape-discreto { gap: 12px; padding: 10px 16px; }
+    .rodape-discreto .logo-r2al { height: 18px !important; width: auto; }
+    .rodape-discreto .logo-paroquia-sm { height: 26px !important; width: auto; }
+
+    /* Modal de busca */
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; background: rgba(2,6,23,0.82);
+      z-index: 100; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      width: min(620px, 95vw); max-height: 85vh; overflow-y: auto;
+      background: #0f1625; border: 1px solid #263248; border-radius: 16px; padding: 20px;
+    }
+    .modal-box h3 { margin-bottom: 10px; font-size: 16px; color: #fde68a; }
+    .modal-search-row { display: flex; gap: 8px; margin-bottom: 12px; }
+    .modal-search-row input {
+      flex: 1; background: #161f33; border: 1px solid #263248; color: #f8fafc;
+      padding: 10px 12px; border-radius: 10px; font-size: 13px;
+    }
+    .search-result-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      padding: 10px 12px; border-radius: 10px; background: #161f33;
+      border: 1px solid #263248; margin-bottom: 8px;
+    }
+  </style>
 </head>
 <body>
   <div class="app-shell">
     <header class="topbar">
       <div class="brand">
-        <img src="assets/logo-vigiai.jpg" alt="Vigiai" class="brand-logo" />
+        <img src="assets/logo-vigiai.jpg" alt="Vigiai" style="height:44px;width:auto;border-radius:8px;display:block;" onerror="this.style.display='none';" />
         <span class="role-tag">Operador</span>
 
         <div class="mass-selector-wrap">
@@ -67,6 +129,7 @@
             <button id="btn-toggle-clock" onclick="toggleRelogio()" style="width:100%;">Mostrar no Telão</button>
           </div>
 
+          <!-- Logo da Paróquia dourada abaixo do relógio -->
           <div class="parish-logo-box">
             <img src="assets/logo-paroquia.png" alt="Paróquia Coração de Maria" />
           </div>
