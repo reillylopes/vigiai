@@ -4,12 +4,7 @@ const STATE_KEY = 'VIGIAI_STATE_V2';
 const bc = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('VIGIAI_CHANNEL_V2') : null;
 
 let db = {
-  config: {
-    corRefrao: '#FDE68A',
-    corTexto: '#FFFFFF',
-    visibilidadeFundoPct: 40,
-    tamanhoFontePx: 54
-  },
+  config: { corRefrao: '#FDE68A', corTexto: '#FFFFFF', visibilidadeFundoPct: 40, tamanhoFontePx: 54 },
   musicas: [],
   oracoesFixas: [],
   oracoesEucaristicas: [],
@@ -40,8 +35,9 @@ try {
 
 async function sincronizarDados() {
   const lista = document.getElementById('lista-roteiro');
-  if (lista) lista.innerHTML = '<p style="color:#fde68a;font-size:13px;">Conectando ao banco de dados...</p>';
-
+  if (lista && !db.modelos.length) {
+    lista.innerHTML = '<p style="color:#fde68a;font-size:13px;">Conectando ao banco de dados...</p>';
+  }
   try {
     const resp = await fetch(API_URL + '&t=' + Date.now(), {
       method: 'GET',
@@ -219,7 +215,7 @@ function montarRoteiroCompleto() {
   return itens;
 }
 
-// Busca de Música
+// Busca de Música (Local + Internet via Apps Script)
 function abrirModalBusca() {
   const m = document.getElementById('modal-busca');
   if (m) m.classList.add('open');
@@ -272,22 +268,59 @@ function projetarMusicaDireta(mid) {
   emitirEstado();
 }
 
-function buscarMusicaNaInternet() {
+async function buscarMusicaNaInternet() {
   const q = (document.getElementById('input-busca-musica')?.value || '').trim();
   const box = document.getElementById('resultados-busca-web');
   if (!q || !box) return;
-  const url = `https://www.google.com/search?q=${encodeURIComponent(q + ' letra cifra catolica')}`;
-  box.innerHTML = `
-    <div class="search-result-item" style="border-color:#c99a2e;">
-      <div>
-        <div style="font-weight:700;font-size:13px;color:#fde68a;">Pesquisar "${q}" na Web</div>
-        <div style="font-size:11px;color:#94a3b8;">Abre a busca da letra completa em nova aba</div>
-      </div>
-      <a href="${url}" target="_blank" rel="noopener" style="text-decoration:none;">
-        <button class="btn-blue" type="button">Abrir Busca</button>
-      </a>
-    </div>
-  `;
+
+  box.innerHTML = '<p style="color:#fde68a;font-size:12px;">Buscando músicas na internet...</p>';
+  const baseApi = API_URL.split('?')[0];
+
+  try {
+    const resp = await fetch(`${baseApi}?action=searchOnline&q=${encodeURIComponent(q)}&t=${Date.now()}`);
+    const lista = await resp.json();
+
+    if (!Array.isArray(lista) || !lista.length) {
+      box.innerHTML = '<p style="color:#94a3b8;font-size:12px;">Nenhuma música encontrada na busca online.</p>';
+      return;
+    }
+
+    box.innerHTML = `<div style="font-size:11px;color:#fde68a;font-weight:700;margin-bottom:6px;">RESULTADOS DA INTERNET (${lista.length})</div>` +
+      lista.map(it => `
+        <div class="search-result-item">
+          <div>
+            <div style="font-weight:700;font-size:13px;">${it.titulo}</div>
+            <div style="font-size:11px;color:#94a3b8;">${it.interprete}</div>
+          </div>
+          <button class="btn-green" onclick="baixarEProjetarWeb('${it.titulo.replace(/'/g, "\\'")}', '${it.interprete.replace(/'/g, "\\'")}')">Baixar e Projetar</button>
+        </div>
+      `).join('');
+  } catch (err) {
+    box.innerHTML = '<p style="color:#f87171;font-size:12px;">Erro ao consultar a internet pelo servidor.</p>';
+  }
+}
+
+async function baixarEProjetarWeb(titulo, interprete) {
+  const baseApi = API_URL.split('?')[0];
+  try {
+    const resp = await fetch(`${baseApi}?action=getLyrics&titulo=${encodeURIComponent(titulo)}&interprete=${encodeURIComponent(interprete)}&t=${Date.now()}`);
+    const res = await resp.json();
+    if (!res || !res.ok || !res.letra) {
+      alert('Não foi possível obter a letra completa automaticamente para "' + titulo + '".');
+      return;
+    }
+    const blocos = String(res.letra).split(/\n\s*\n/).map(b => b.trim()).filter(Boolean);
+    const slides = blocos.map((b, i) => ({
+      tipo: i === 1 ? 'refrao' : 'estrofe',
+      rotulo: i === 1 ? 'Refrão' : `Estrofe ${i + 1}`,
+      texto: b
+    }));
+    fecharModalBusca();
+    estado = { ...estado, modo: 'slide', itemId: 'WEB-' + Date.now(), titulo, isMusic: true, slides, indice: 0, blackout: false };
+    emitirEstado();
+  } catch (err) {
+    alert('Falha ao baixar a letra: ' + err.message);
+  }
 }
 
 function emitirEstado() {
@@ -341,6 +374,22 @@ function renderizar() {
   const capa = getImagemCapa();
   const corRef = (db.config && db.config.corRefrao) || '#FDE68A';
   const corTxt = (db.config && db.config.corTexto) || '#FFFFFF';
+
+  // Secretaria resumo
+  const secResumo = document.getElementById('secretaria-resumo');
+  if (secResumo) {
+    secResumo.innerHTML = [
+      { label: 'Músicas no Acervo', val: (db.musicas || []).length },
+      { label: 'Horários (Playlists)', val: (db.playlists || []).length },
+      { label: 'Modelos de Missa', val: (db.modelos || []).length },
+      { label: 'Avisos Ativos', val: (db.recados || []).filter(r => r.ativo).length }
+    ].map(c => `
+      <div style="background:#161f33;border:1px solid #263248;border-radius:12px;padding:18px;">
+        <div style="font-size:12px;color:#94a3b8;font-weight:700;">${c.label}</div>
+        <div style="font-size:32px;color:#fde68a;font-weight:800;margin-top:6px;">${c.val}</div>
+      </div>
+    `).join('');
+  }
 
   // Seletor clicável de missas
   const plAtual = getPlaylistAtual();
@@ -428,4 +477,4 @@ document.addEventListener('keydown', (e) => {
 });
 
 renderizar();
-if (document.getElementById('lista-roteiro')) sincronizarDados();
+if (document.getElementById('lista-roteiro') || document.getElementById('secretaria-resumo')) sincronizarDados();
