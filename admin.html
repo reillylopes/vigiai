@@ -7,6 +7,20 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <!-- Tela de bloqueio por senha -->
+  <div id="admin-lock" style="position:fixed;inset:0;background:#070b14;z-index:300;display:flex;align-items:center;justify-content:center;padding:16px;">
+    <div class="sec-card" style="width:min(380px,92vw);text-align:center;padding:28px 24px;">
+      <img src="assets/logo-vigiai.jpeg" alt="Vigiai" style="height:64px;border-radius:10px;margin-bottom:14px;" />
+      <h2 style="color:#fde68a;font-size:18px;margin-bottom:6px;">Acesso Restrito</h2>
+      <p style="color:#94a3b8;font-size:13px;margin-bottom:16px;">Digite a senha do Administrador para continuar.</p>
+      <div class="form-group" style="text-align:left;">
+        <input type="password" id="admin-senha-input" placeholder="Senha" onkeydown="if(event.key==='Enter') verificarSenhaAdmin()" autofocus />
+      </div>
+      <p id="admin-senha-erro" style="color:#f87171;font-size:12px;margin-bottom:10px;display:none;">Senha incorreta.</p>
+      <button class="btn-gold" style="width:100%;" onclick="verificarSenhaAdmin()">Entrar</button>
+    </div>
+  </div>
+
   <div class="app-shell">
     <header class="topbar">
       <div class="brand">
@@ -33,5 +47,22 @@
   </div>
   <div class="sec-toast" id="sec-toast"></div>
   <script src="app.js"></script>
+  <script>
+    function verificarSenhaAdmin() {
+      const inp = document.getElementById('admin-senha-input');
+      const erro = document.getElementById('admin-senha-erro');
+      if (inp.value === 'r2al') {
+        sessionStorage.setItem('VIGIAI_ADMIN_AUTH', '1');
+        document.getElementById('admin-lock').style.display = 'none';
+      } else {
+        erro.style.display = 'block';
+        inp.value = '';
+        inp.focus();
+      }
+    }
+    if (sessionStorage.getItem('VIGIAI_ADMIN_AUTH') === '1') {
+      document.getElementById('admin-lock').style.display = 'none';
+    }
+  </script>
 </body>
 </html>
