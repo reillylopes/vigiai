@@ -21,6 +21,7 @@ let abaSecretaria = 'missas';
 let selPlaylistId = '';
 let selMusicaId = '';
 let selOracaoId = '';
+let selOracaoSemanaEstId = '';
 let selRecadoId = '';
 let syncOnlineOk = false;
 let pickerMode = { tipo: 'musica', targetId: '' };
@@ -132,7 +133,7 @@ function renderizarAdmin() {
         <div class="form-group"><label>Cor do Refrão (Dourado)</label><input id="adm-cor-ref" value="${escHtml(cfg.corRefrao || '#FDE68A')}" /></div>
         <div class="form-group"><label>Cor do Texto / Estrofes</label><input id="adm-cor-txt" value="${escHtml(cfg.corTexto || '#FFFFFF')}" /></div>
       </div>
-      <div style="margin-top:14px;display:flex;gap:10px;">
+      <div style="margin-top:14px;">
         <button class="btn-green" onclick="salvarConfigAdmin()">Salvar Configurações</button>
       </div>
     </div>`;
@@ -148,7 +149,7 @@ async function salvarConfigAdmin() {
 }
 
 // ======================================================
-// SECRETARIA (6 ABAS)
+// SECRETARIA (6 ABAS — SEMPRE OPÇÕES À ESQUERDA, SLIDES À DIREITA)
 // ======================================================
 function mudarAbaSecretaria(aba, btn) {
   abaSecretaria = aba;
@@ -159,6 +160,18 @@ function mudarAbaSecretaria(aba, btn) {
 
 function splitBlocos(texto) {
   return String(texto || '').split(/\n\s*\n/).map(b => b.trim()).filter(Boolean);
+}
+
+function toggleOracaoSemanaAtiva(estId, checked) {
+  if (!db.oracoesSemana) db.oracoesSemana = [];
+  const idx = db.oracoesSemana.findIndex(x => x.itemEstruturaId === estId);
+  if (idx >= 0) {
+    db.oracoesSemana[idx].ativo = checked;
+  } else {
+    db.oracoesSemana.push({ itemEstruturaId: estId, oracaoId: '', slides: [], ativo: checked });
+  }
+  selOracaoSemanaEstId = estId;
+  renderizarSecretaria();
 }
 
 function renderizarSecretaria() {
@@ -199,7 +212,7 @@ function renderizarSecretaria() {
               <h3 style="color:#fde68a;">${escHtml(pl.nome)}</h3>
               <div style="display:flex;gap:8px;align-items:center;">
                 ${outras.length ? `
-                  <select id="sel-copiar-origem" style="width:auto;padding:7px 10px;font-size:12px;">
+                  <select id="sel-copiar-origem" style="width:auto;padding:7px 10px;font-size:12px;background:#161f33;border:1px solid #263248;color:#f8fafc;border-radius:8px;">
                     <option value="">Copiar músicas de...</option>
                     ${outras.map(o => `<option value="${escHtml(o.id)}">${escHtml(o.nome)}</option>`).join('')}
                   </select>
@@ -211,21 +224,22 @@ function renderizarSecretaria() {
 
             ${Object.keys(grupos).map(g => `
               <div style="margin-bottom:14px;">
-                <div style="font-size:11.5px;font-weight:800;color:#7dd3fc;text-transform:uppercase;margin-bottom:6px;letter-spacing:.05em;">${escHtml(g)}</div>
+                <div style="font-size:11px;font-weight:800;color:#7dd3fc;text-transform:uppercase;margin-bottom:6px;letter-spacing:.05em;">${escHtml(g)}</div>
                 ${grupos[g].map(it => {
                   const c = cfg[it.id] || { ativo: it.ativoPadrao !== false, musicaId: '' };
                   const mus = (db.musicas || []).find(m => m.id === c.musicaId);
                   const oraSem = (db.oracoesSemana || []).find(o => o.itemEstruturaId === it.id);
+                  const oraAtiva = oraSem ? (oraSem.ativo !== false && Boolean(oraSem.oracaoId)) : false;
                   const oraB = oraSem ? (db.oracoesBanco || []).find(x => x.id === oraSem.oracaoId) : null;
                   return `
                     <div class="sec-list-item" style="cursor:default;">
-                      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;flex:1;">
-                        <input type="checkbox" class="pl-est-chk" data-id="${escHtml(it.id)}" ${c.ativo ? 'checked' : ''} />
+                      <label style="display:flex;align-items:center;gap:10px;cursor:pointer;flex:1;">
+                        <input type="checkbox" class="pl-est-chk" data-id="${escHtml(it.id)}" ${c.ativo ? 'checked' : ''} style="width:16px;height:16px;accent-color:#16a34a;" />
                         <div>
                           <div style="font-weight:700;font-size:13px;">${escHtml(it.nome)}</div>
                           ${it.tipo === 'musica'
-                            ? `<div style="font-size:11px;color:${mus ? '#fde68a' : '#94a3b8'};">${mus ? `${escHtml(mus.titulo)} ${mus.interprete ? '• ' + escHtml(mus.interprete) : ''}` : 'Nenhuma música escolhida'}</div>`
-                            : (oraB ? `<div style="font-size:11px;color:#4ade80;">Automático da semana: ${escHtml(oraB.titulo)}</div>` : `<div style="font-size:11px;color:#94a3b8;">${it.tipo === 'preto' ? 'Tela preta / Silêncio' : (it.tipo === 'aviso' ? 'Avisos ativos' : 'Orações da semana')}</div>`)
+                            ? `<div style="font-size:11px;color:${mus ? '#fde68a' : '#94a3b8'};">${mus ? `${escHtml(mus.titulo)}${mus.interprete ? ' • ' + escHtml(mus.interprete) : ''}` : 'Nenhuma música escolhida'}</div>`
+                            : (oraAtiva && oraB ? `<div style="font-size:11px;color:#4ade80;">Automático da semana: ${escHtml(oraB.titulo)}</div>` : `<div style="font-size:11px;color:#94a3b8;">${it.tipo === 'preto' ? 'Tela preta / Silêncio' : (it.tipo === 'aviso' ? 'Avisos ativos' : 'Oração não marcada na semana')}</div>`)
                           }
                         </div>
                       </label>
@@ -239,27 +253,57 @@ function renderizarSecretaria() {
       </div>`;
   } else if (abaSecretaria === 'oracoes_semana') {
     const estOracoes = (db.estruturaMissa || []).filter(i => i.tipo === 'oracao');
+    if (!selOracaoSemanaEstId && estOracoes.length) selOracaoSemanaEstId = estOracoes[0].id;
+    const estSel = estOracoes.find(x => x.id === selOracaoSemanaEstId);
+    const osSel = estSel ? (db.oracoesSemana || []).find(x => x.itemEstruturaId === estSel.id) : null;
+    const obSel = osSel ? (db.oracoesBanco || []).find(x => x.id === osSel.oracaoId) : null;
+    const slidesPreview = (osSel?.slides?.length ? osSel.slides : (obSel?.slides || []));
+
     box.innerHTML = `
-      <div class="sec-card">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-          <div>
-            <h3 style="color:#fde68a;">Orações e Leituras da Semana</h3>
-            <p style="font-size:12px;color:#94a3b8;">Tudo que for definido aqui entra automaticamente em todas as missas da semana.</p>
+      <div class="sec-grid-2">
+        <div class="sec-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <strong style="color:#fde68a;">Orações da Semana</strong>
+            <button class="btn-green" style="padding:6px 12px;font-size:12px;" onclick="salvarOracoesSemanaSec()">Salvar</button>
           </div>
-          <button class="btn-green" onclick="salvarOracoesSemanaSec()">Salvar Orações da Semana</button>
+          <p style="font-size:11.5px;color:#94a3b8;margin-bottom:10px;">Marque apenas as orações que serão usadas esta semana.</p>
+          <div style="max-height:520px;overflow-y:auto;">
+            ${estOracoes.map(it => {
+              const os = (db.oracoesSemana || []).find(x => x.itemEstruturaId === it.id);
+              const ativo = os ? os.ativo !== false : false;
+              const ob = os ? (db.oracoesBanco || []).find(x => x.id === os.oracaoId) : null;
+              return `
+                <div class="sec-list-item ${it.id === selOracaoSemanaEstId ? 'active' : ''}" onclick="selOracaoSemanaEstId='${escHtml(it.id)}';renderizarSecretaria()">
+                  <label style="display:flex;align-items:center;gap:8px;flex:1;cursor:pointer;" onclick="event.stopPropagation()">
+                    <input type="checkbox" ${ativo ? 'checked' : ''} onchange="toggleOracaoSemanaAtiva('${escHtml(it.id)}', this.checked)" style="width:16px;height:16px;accent-color:#16a34a;" />
+                    <div>
+                      <div style="font-weight:700;font-size:12.5px;">${escHtml(it.nome)}</div>
+                      <div style="font-size:11px;color:${ob && ativo ? '#4ade80' : '#94a3b8'};">${ob ? escHtml(ob.titulo) : 'Não selecionada'}</div>
+                    </div>
+                  </label>
+                </div>`;
+            }).join('')}
+          </div>
         </div>
-        ${estOracoes.map(it => {
-          const os = (db.oracoesSemana || []).find(x => x.itemEstruturaId === it.id);
-          const ob = os ? (db.oracoesBanco || []).find(x => x.id === os.oracaoId) : null;
-          return `
-            <div class="sec-list-item" style="cursor:default;">
+
+        <div class="sec-card">
+          ${estSel ? `
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
               <div>
-                <div style="font-weight:700;font-size:13px;">${escHtml(it.nome)}</div>
-                <div style="font-size:11px;color:${ob ? '#4ade80' : '#94a3b8'};">${ob ? escHtml(ob.titulo) : 'Nenhuma oração selecionada'}</div>
+                <h3 style="color:#fde68a;">${escHtml(estSel.nome)}</h3>
+                <p style="font-size:12px;color:#94a3b8;">${obSel ? `Oração vinculada: ${escHtml(obSel.titulo)} (${slidesPreview.length} slides)` : 'Nenhuma oração escolhida para este momento.'}</p>
               </div>
-              <button class="btn-outline" style="padding:6px 10px;font-size:12px;" onclick="abrirPicker('oracao','${escHtml(it.id)}')">Escolher Oração</button>
-            </div>`;
-        }).join('')}
+              <button class="btn-blue" onclick="abrirPicker('oracao','${escHtml(estSel.id)}')">Escolher Oração</button>
+            </div>
+            <div class="slides-grid">
+              ${slidesPreview.map((s, i) => `
+                <div class="slide-card estrofe">
+                  <div class="slide-label">${escHtml(s.rotulo || `Slide ${i + 1}`)}</div>
+                  <div>${escHtml(s.texto)}</div>
+                </div>`).join('') || '<p style="color:#94a3b8;font-size:13px;">Clique em <b>Escolher Oração</b> para visualizar os slides aqui.</p>'}
+            </div>
+          ` : '<p style="color:#94a3b8;">Selecione um momento à esquerda.</p>'}
+        </div>
       </div>`;
   } else if (abaSecretaria === 'musicas') {
     const musicas = db.musicas || [];
@@ -279,29 +323,30 @@ function renderizarSecretaria() {
               <div class="sec-list-item ${m.id === selMusicaId ? 'active' : ''}" onclick="selMusicaId='${escHtml(m.id)}';renderizarSecretaria()">
                 <div>
                   <div style="font-weight:700;font-size:13px;">${escHtml(m.titulo)}</div>
-                  <div style="font-size:11px;color:#94a3b8;">${escHtml(m.interprete || 'Sem intérprete')} • ${escHtml(m.momento)}</div>
+                  <div style="font-size:11px;color:#94a3b8;">${escHtml(m.interprete || 'Sem intérprete')}</div>
                 </div>
-              </div>
-            `).join('')}
+              </div>`).join('')}
           </div>
         </div>
 
         <div class="sec-card">
-          <h3 style="color:#fde68a;margin-bottom:12px;">${atual.id ? 'Editar Música' : 'Nova Música'}</h3>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+            <h3 style="color:#fde68a;">${atual.id ? 'Editar Música' : 'Nova Música'}</h3>
+            <div style="display:flex;gap:8px;">
+              ${atual.id ? `<button class="btn-danger" onclick="excluirMusicaSec('${escHtml(atual.id)}')">Excluir</button>` : ''}
+              <button class="btn-green" onclick="salvarMusicaSec('${escHtml(atual.id)}')">Salvar Música</button>
+            </div>
+          </div>
           <div style="display:grid;grid-template-columns:1.5fr 1fr;gap:10px;">
             <div class="form-group"><label>Nome da Música</label><input id="mus-titulo" value="${escHtml(atual.titulo)}" /></div>
             <div class="form-group"><label>Intérprete (opcional)</label><input id="mus-interprete" value="${escHtml(atual.interprete)}" /></div>
           </div>
           <div class="form-group">
-            <label>Letra (dê 1 linha em branco entre os blocos para criar novos slides automaticamente)</label>
-            <textarea id="mus-raw" style="min-height:130px;" oninput="atualizarPreviewSlidesMusica()">${escHtml(textoInicial)}</textarea>
+            <label>Letra (deixe 1 linha em branco entre os blocos para criar novos slides)</label>
+            <textarea id="mus-raw" style="min-height:120px;" oninput="atualizarPreviewSlidesMusica()">${escHtml(textoInicial)}</textarea>
           </div>
-          <div style="font-size:11px;font-weight:800;color:#94a3b8;text-transform:uppercase;margin-bottom:6px;">Slides gerados (marque a caixa no que for Refrão — aparecerá em dourado):</div>
-          <div id="mus-slides-preview" class="slides-grid" style="margin-bottom:14px;"></div>
-          <div style="display:flex;justify-content:space-between;">
-            <div>${atual.id ? `<button class="btn-danger" onclick="excluirMusicaSec('${escHtml(atual.id)}')">Excluir</button>` : ''}</div>
-            <button class="btn-green" onclick="salvarMusicaSec('${escHtml(atual.id)}')">Salvar Música</button>
-          </div>
+          <div style="font-size:11px;font-weight:800;color:#94a3b8;text-transform:uppercase;margin-bottom:8px;">Preview dos Slides (marque "É Refrão?" para ficar dourado):</div>
+          <div id="mus-slides-preview" class="slides-grid"></div>
         </div>
       </div>`;
     atualizarPreviewSlidesMusica(atual.slides || []);
@@ -318,22 +363,29 @@ function renderizarSecretaria() {
             <strong style="color:#fde68a;">Banco de Orações (${lista.length})</strong>
             <button class="btn-blue" onclick="selOracaoId='NEW';renderizarSecretaria()">+ Nova</button>
           </div>
-          ${lista.map(o => `
-            <div class="sec-list-item ${o.id === selOracaoId ? 'active' : ''}" onclick="selOracaoId='${escHtml(o.id)}';renderizarSecretaria()">
-              <div style="font-weight:700;font-size:13px;">${escHtml(o.titulo)}</div>
-              <span style="font-size:11px;color:#94a3b8;">${(o.slides || []).length} slides</span>
-            </div>`).join('')}
-        </div>
-        <div class="sec-card">
-          <h3 style="color:#fde68a;margin-bottom:12px;">${atual.id ? 'Editar Oração' : 'Nova Oração'}</h3>
-          <div class="form-group"><label>Nome da Oração</label><input id="ora-titulo" value="${escHtml(atual.titulo)}" /></div>
-          <div class="form-group"><label>Texto (separe cada slide com uma linha em branco)</label><textarea id="ora-raw" style="min-height:180px;">${escHtml(textoRaw)}</textarea></div>
-          <div style="display:flex;justify-content:space-between;">
-            <div>${atual.id ? `<button class="btn-danger" onclick="excluirOracaoBancoSec('${escHtml(atual.id)}')">Excluir</button>` : ''}</div>
-            <button class="btn-green" onclick="salvarOracaoBancoSec('${escHtml(atual.id)}')">Salvar Oração</button>
+          <div style="max-height:520px;overflow-y:auto;">
+            ${lista.map(o => `
+              <div class="sec-list-item ${o.id === selOracaoId ? 'active' : ''}" onclick="selOracaoId='${escHtml(o.id)}';renderizarSecretaria()">
+                <div style="font-weight:700;font-size:13px;">${escHtml(o.titulo)}</div>
+                <span style="font-size:11px;color:#94a3b8;">${(o.slides || []).length} slides</span>
+              </div>`).join('')}
           </div>
         </div>
+        <div class="sec-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+            <h3 style="color:#fde68a;">${atual.id ? 'Editar Oração' : 'Nova Oração'}</h3>
+            <div style="display:flex;gap:8px;">
+              ${atual.id ? `<button class="btn-danger" onclick="excluirOracaoBancoSec('${escHtml(atual.id)}')">Excluir</button>` : ''}
+              <button class="btn-green" onclick="salvarOracaoBancoSec('${escHtml(atual.id)}')">Salvar Oração</button>
+            </div>
+          </div>
+          <div class="form-group"><label>Nome da Oração</label><input id="ora-titulo" value="${escHtml(atual.titulo)}" /></div>
+          <div class="form-group"><label>Texto (separe cada slide com uma linha em branco)</label><textarea id="ora-raw" oninput="atualizarPreviewSimples('ora-raw','ora-slides-preview')">${escHtml(textoRaw)}</textarea></div>
+          <div style="font-size:11px;font-weight:800;color:#94a3b8;text-transform:uppercase;margin-bottom:8px;">Preview dos Slides:</div>
+          <div id="ora-slides-preview" class="slides-grid"></div>
+        </div>
       </div>`;
+    atualizarPreviewSimples('ora-raw', 'ora-slides-preview');
   } else if (abaSecretaria === 'recados') {
     const lista = db.recados || [];
     if (!selRecadoId && lista.length) selRecadoId = lista[0].id;
@@ -346,26 +398,33 @@ function renderizarSecretaria() {
             <strong style="color:#fde68a;">Recados da Semana (${lista.length})</strong>
             <button class="btn-blue" onclick="selRecadoId='NEW';renderizarSecretaria()">+ Novo</button>
           </div>
-          ${lista.map(r => `
-            <div class="sec-list-item ${r.id === selRecadoId ? 'active' : ''}" onclick="selRecadoId='${escHtml(r.id)}';renderizarSecretaria()">
-              <div>
-                <div style="font-weight:700;font-size:13px;color:${r.ativo ? '#4ade80' : '#94a3b8'};">${escHtml(r.titulo)}</div>
-                <div style="font-size:11px;color:#94a3b8;">${r.ativo ? 'Ativo' : 'Inativo'}</div>
-              </div>
-              <button class="btn-outline" style="padding:4px 8px;font-size:11px;" onclick="event.stopPropagation();selRecadoId='${escHtml(r.id)}';renderizarSecretaria()">Editar</button>
-            </div>`).join('')}
-        </div>
-        <div class="sec-card">
-          <h3 style="color:#fde68a;margin-bottom:12px;">${atual.id ? 'Editar Recado' : 'Novo Recado'}</h3>
-          <div class="form-group"><label>Nome do Recado</label><input id="rec-titulo" value="${escHtml(atual.titulo)}" /></div>
-          <div class="form-group"><label>Texto (separe cada slide com uma linha em branco)</label><textarea id="rec-raw" style="min-height:160px;">${escHtml(atual.texto)}</textarea></div>
-          <label class="chk-row" style="max-width:220px;"><input type="checkbox" id="rec-ativo" ${atual.ativo !== false ? 'checked' : ''} /> Exibir nas missas</label>
-          <div style="display:flex;justify-content:space-between;margin-top:14px;">
-            <div>${atual.id ? `<button class="btn-danger" onclick="excluirRecadoSec('${escHtml(atual.id)}')">Excluir</button>` : ''}</div>
-            <button class="btn-green" onclick="salvarRecadoSec('${escHtml(atual.id)}')">Salvar Recado</button>
+          <div style="max-height:520px;overflow-y:auto;">
+            ${lista.map(r => `
+              <div class="sec-list-item ${r.id === selRecadoId ? 'active' : ''}" onclick="selRecadoId='${escHtml(r.id)}';renderizarSecretaria()">
+                <div>
+                  <div style="font-weight:700;font-size:13px;color:${r.ativo ? '#4ade80' : '#94a3b8'};">${escHtml(r.titulo)}</div>
+                  <div style="font-size:11px;color:#94a3b8;">${r.ativo ? 'Ativo' : 'Inativo'}</div>
+                </div>
+                <button class="btn-outline" style="padding:4px 8px;font-size:11px;" onclick="event.stopPropagation();selRecadoId='${escHtml(r.id)}';renderizarSecretaria()">Editar</button>
+              </div>`).join('')}
           </div>
         </div>
+        <div class="sec-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+            <h3 style="color:#fde68a;">${atual.id ? 'Editar Recado' : 'Novo Recado'}</h3>
+            <div style="display:flex;gap:8px;">
+              ${atual.id ? `<button class="btn-danger" onclick="excluirRecadoSec('${escHtml(atual.id)}')">Excluir</button>` : ''}
+              <button class="btn-green" onclick="salvarRecadoSec('${escHtml(atual.id)}')">Salvar Recado</button>
+            </div>
+          </div>
+          <div class="form-group"><label>Nome do Recado</label><input id="rec-titulo" value="${escHtml(atual.titulo)}" /></div>
+          <div class="form-group"><label>Texto (separe cada slide com uma linha em branco)</label><textarea id="rec-raw" oninput="atualizarPreviewSimples('rec-raw','rec-slides-preview')">${escHtml(atual.texto)}</textarea></div>
+          <label class="chk-row" style="max-width:220px;margin-bottom:12px;"><input type="checkbox" id="rec-ativo" ${atual.ativo !== false ? 'checked' : ''} /> Exibir nas missas</label>
+          <div style="font-size:11px;font-weight:800;color:#94a3b8;text-transform:uppercase;margin-bottom:8px;">Preview dos Slides:</div>
+          <div id="rec-slides-preview" class="slides-grid"></div>
+        </div>
       </div>`;
+    atualizarPreviewSimples('rec-raw', 'rec-slides-preview');
   } else if (abaSecretaria === 'config') {
     const est = db.estruturaMissa || [];
     const pls = db.playlists || [];
@@ -376,8 +435,8 @@ function renderizarSecretaria() {
             <strong style="color:#fde68a;">Estrutura Global da Missa</strong>
             <button class="btn-blue" onclick="novoMomentoEstrutura()">+ Momento</button>
           </div>
-          <p style="font-size:11.5px;color:#94a3b8;margin-bottom:10px;">Arraste (≡) ou use as setas ↑ ↓ para inverter a ordem.</p>
-          <div style="max-height:520px;overflow-y:auto;">
+          <p style="font-size:11.5px;color:#94a3b8;margin-bottom:10px;">Arraste (≡) ou use ↑ ↓ para inverter a ordem.</p>
+          <div style="max-height:500px;overflow-y:auto;">
             ${est.map((it, idx) => `
               <div class="sec-list-item" draggable="true" ondragstart="dragEstIndex=${idx}" ondragover="event.preventDefault()" ondrop="soltarEstrutura(${idx})" style="cursor:grab;">
                 <div style="display:flex;align-items:center;gap:8px;flex:1;">
@@ -414,6 +473,18 @@ function renderizarSecretaria() {
         </div>
       </div>`;
   }
+}
+
+function atualizarPreviewSimples(inputId, targetId) {
+  const raw = document.getElementById(inputId)?.value || '';
+  const box = document.getElementById(targetId);
+  if (!box) return;
+  const blocos = splitBlocos(raw);
+  box.innerHTML = blocos.map((b, i) => `
+    <div class="slide-card estrofe">
+      <div class="slide-label">Slide ${i + 1}</div>
+      <div>${escHtml(b)}</div>
+    </div>`).join('') || '<p style="color:#94a3b8;font-size:12px;">Cole o texto acima para visualizar os slides.</p>';
 }
 
 // Reordenar estrutura
@@ -453,9 +524,7 @@ function excluirMomentoEstrutura(idx) {
   db.estruturaMissa.splice(idx, 1);
   renderizarSecretaria();
 }
-async function salvarEstruturaGlobalSec() {
-  await enviarPost('saveEstruturaMissa', { itens: db.estruturaMissa });
-}
+async function salvarEstruturaGlobalSec() { await enviarPost('saveEstruturaMissa', { itens: db.estruturaMissa }); }
 async function criarNovoHorarioSec() {
   const nome = prompt('Nome do novo horário (ex: Domingo — 19h00):');
   if (!nome) return;
@@ -469,7 +538,6 @@ async function excluirPlaylistSec(id) {
   if (selPlaylistId === id) selPlaylistId = '';
 }
 
-// Copiar músicas de outro horário
 function copiarMusicasDeOutroHorario() {
   const origemId = document.getElementById('sel-copiar-origem')?.value;
   if (!origemId) return;
@@ -500,7 +568,6 @@ async function salvarPlaylistAtualSec() {
   await enviarPost('savePlaylist', pl);
 }
 
-// Preview de slides com checkbox de Refrão
 function atualizarPreviewSlidesMusica(slidesExistentes) {
   const raw = document.getElementById('mus-raw')?.value || '';
   const box = document.getElementById('mus-slides-preview');
@@ -512,14 +579,14 @@ function atualizarPreviewSlidesMusica(slidesExistentes) {
       ? slidesExistentes[i].tipo === 'refrao'
       : Boolean(prevChecks[i]);
     return `
-      <div class="slide-card ${isRef ? 'refrao' : 'estrofe'}" style="min-height:95px;">
-        <label style="display:flex;align-items:center;gap:6px;margin-bottom:4px;font-size:10px;font-weight:800;cursor:pointer;">
-          <input type="checkbox" class="mus-ref-chk" data-idx="${i}" ${isRef ? 'checked' : ''} onchange="this.closest('.slide-card').className='slide-card ' + (this.checked ? 'refrao' : 'estrofe')" />
+      <div class="slide-card ${isRef ? 'refrao' : 'estrofe'}">
+        <label style="display:flex;align-items:center;gap:6px;margin-bottom:5px;font-size:10px;font-weight:800;cursor:pointer;">
+          <input type="checkbox" class="mus-ref-chk" data-idx="${i}" ${isRef ? 'checked' : ''} onchange="this.closest('.slide-card').className='slide-card ' + (this.checked ? 'refrao' : 'estrofe')" style="width:14px;height:14px;accent-color:#c99a2e;" />
           <span>${isRef ? 'REFRÃO (Dourado)' : 'É Refrão?'}</span>
         </label>
         <div>${escHtml(b)}</div>
       </div>`;
-  }).join('');
+  }).join('') || '<p style="color:#94a3b8;font-size:12px;">Cole a letra acima para visualizar os slides.</p>';
 }
 
 async function salvarMusicaSec(id) {
@@ -532,19 +599,10 @@ async function salvarMusicaSec(id) {
     rotulo: chks[i]?.checked ? 'Refrão' : `Estrofe ${i + 1}`,
     texto: b
   }));
-  const res = await enviarPost('saveMusica', {
-    id: id === 'NEW' ? '' : id,
-    titulo,
-    interprete: document.getElementById('mus-interprete').value.trim(),
-    slides
-  });
+  const res = await enviarPost('saveMusica', { id: id === 'NEW' ? '' : id, titulo, interprete: document.getElementById('mus-interprete').value.trim(), slides });
   if (res.ok && res.id) selMusicaId = res.id;
 }
-async function excluirMusicaSec(id) {
-  if (!confirm('Excluir esta música?')) return;
-  await enviarPost('deleteMusica', { id });
-  selMusicaId = '';
-}
+async function excluirMusicaSec(id) { if (confirm('Excluir esta música?')) { await enviarPost('deleteMusica', { id }); selMusicaId = ''; } }
 async function salvarOracaoBancoSec(id) {
   const titulo = document.getElementById('ora-titulo').value.trim();
   if (!titulo) return toastSec('Informe o nome da oração.', true);
@@ -552,14 +610,8 @@ async function salvarOracaoBancoSec(id) {
   const res = await enviarPost('saveOracaoBanco', { id: id === 'NEW' ? '' : id, titulo, slides });
   if (res.ok && res.id) selOracaoId = res.id;
 }
-async function excluirOracaoBancoSec(id) {
-  if (!confirm('Excluir esta oração?')) return;
-  await enviarPost('deleteOracaoBanco', { id });
-  selOracaoId = '';
-}
-async function salvarOracoesSemanaSec() {
-  await enviarPost('saveOracoesSemana', { itens: db.oracoesSemana || [] });
-}
+async function excluirOracaoBancoSec(id) { if (confirm('Excluir esta oração?')) { await enviarPost('deleteOracaoBanco', { id }); selOracaoId = ''; } }
+async function salvarOracoesSemanaSec() { await enviarPost('saveOracoesSemana', { itens: (db.oracoesSemana || []).filter(o => o.ativo !== false && o.oracaoId) }); }
 async function salvarRecadoSec(id) {
   const titulo = document.getElementById('rec-titulo').value.trim();
   const texto = document.getElementById('rec-raw').value.trim();
@@ -568,11 +620,7 @@ async function salvarRecadoSec(id) {
   const res = await enviarPost('saveRecado', { id: id === 'NEW' ? '' : id, titulo, texto, ativo: document.getElementById('rec-ativo').checked, slides });
   if (res.ok && res.id) selRecadoId = res.id;
 }
-async function excluirRecadoSec(id) {
-  if (!confirm('Excluir este recado?')) return;
-  await enviarPost('deleteRecado', { id });
-  selRecadoId = '';
-}
+async function excluirRecadoSec(id) { if (confirm('Excluir este recado?')) { await enviarPost('deleteRecado', { id }); selRecadoId = ''; } }
 
 // Picker Modal
 function abrirPicker(tipo, targetId) {
@@ -589,18 +637,10 @@ function renderizarPickerLista() {
   if (!box) return;
   if (pickerMode.tipo === 'musica') {
     const items = (db.musicas || []).filter(m => `${m.titulo} ${m.interprete}`.toLowerCase().includes(q));
-    box.innerHTML = items.map(m => `
-      <div class="search-result-item">
-        <div><strong>${escHtml(m.titulo)}</strong><div style="font-size:11px;color:#94a3b8;">${escHtml(m.interprete || 'Sem intérprete')}</div></div>
-        <button class="btn-green" onclick="selecionarNoPicker('${escHtml(m.id)}')">Selecionar</button>
-      </div>`).join('') || '<p style="color:#94a3b8;font-size:12px;">Nenhuma música encontrada.</p>';
+    box.innerHTML = items.map(m => `<div class="search-result-item"><div><strong>${escHtml(m.titulo)}</strong><div style="font-size:11px;color:#94a3b8;">${escHtml(m.interprete || 'Sem intérprete')}</div></div><button class="btn-green" onclick="selecionarNoPicker('${escHtml(m.id)}')">Selecionar</button></div>`).join('') || '<p style="color:#94a3b8;font-size:12px;">Nenhuma música encontrada.</p>';
   } else {
     const items = (db.oracoesBanco || []).filter(o => o.titulo.toLowerCase().includes(q));
-    box.innerHTML = items.map(o => `
-      <div class="search-result-item">
-        <div><strong>${escHtml(o.titulo)}</strong><div style="font-size:11px;color:#94a3b8;">${(o.slides || []).length} slides</div></div>
-        <button class="btn-green" onclick="selecionarNoPicker('${escHtml(o.id)}')">Selecionar</button>
-      </div>`).join('') || '<p style="color:#94a3b8;font-size:12px;">Nenhuma oração cadastrada.</p>';
+    box.innerHTML = items.map(o => `<div class="search-result-item"><div><strong>${escHtml(o.titulo)}</strong><div style="font-size:11px;color:#94a3b8;">${(o.slides || []).length} slides</div></div><button class="btn-green" onclick="selecionarNoPicker('${escHtml(o.id)}')">Selecionar</button></div>`).join('') || '<p style="color:#94a3b8;font-size:12px;">Nenhuma oração cadastrada.</p>';
   }
 }
 function selecionarNoPicker(chosenId) {
@@ -615,9 +655,10 @@ function selecionarNoPicker(chosenId) {
     const ora = (db.oracoesBanco || []).find(o => o.id === chosenId);
     if (!db.oracoesSemana) db.oracoesSemana = [];
     const idx = db.oracoesSemana.findIndex(x => x.itemEstruturaId === pickerMode.targetId);
-    const obj = { itemEstruturaId: pickerMode.targetId, oracaoId: chosenId, slides: ora ? ora.slides : [] };
+    const obj = { itemEstruturaId: pickerMode.targetId, oracaoId: chosenId, slides: ora ? ora.slides : [], ativo: true };
     if (idx >= 0) db.oracoesSemana[idx] = obj;
     else db.oracoesSemana.push(obj);
+    selOracaoSemanaEstId = pickerMode.targetId;
   }
   fecharPicker();
   renderizarSecretaria();
@@ -644,7 +685,9 @@ function montarRoteiroCompleto() {
       if (m) itens.push({ id: it.id, titulo: m.titulo, sub: `${it.nome}${m.interprete ? ' • ' + m.interprete : ''}`, isMusic: true, slides: m.slides || [] });
     } else if (it.tipo === 'oracao') {
       const os = (db.oracoesSemana || []).find(x => x.itemEstruturaId === it.id);
-      if (os && os.slides?.length) itens.push({ id: it.id, titulo: it.nome, sub: it.grupo, isMusic: false, slides: os.slides });
+      if (os && os.ativo !== false && os.slides?.length) {
+        itens.push({ id: it.id, titulo: it.nome, sub: it.grupo, isMusic: false, slides: os.slides });
+      }
     } else if (it.tipo === 'aviso') {
       const ativos = (db.recados || []).filter(r => r.ativo);
       if (ativos.length) {
