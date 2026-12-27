@@ -11,7 +11,8 @@ let db = {
   modelos: [],
   playlists: [],
   recados: [],
-  imagensDrive: []
+  imagensDrive: [],
+  syncedAt: ''
 };
 
 let estado = {
@@ -26,6 +27,8 @@ let estado = {
   mostrarRelogio: false
 };
 
+let abaSecretaria = 'resumo';
+
 try {
   const dbSalvo = localStorage.getItem(DB_KEY);
   if (dbSalvo) db = Object.assign(db, JSON.parse(dbSalvo));
@@ -33,11 +36,15 @@ try {
   if (stSalvo) estado = Object.assign(estado, JSON.parse(stSalvo));
 } catch (e) {}
 
+function atualizarStatusSync(texto, ok) {
+  const el = document.getElementById('sync-status');
+  if (!el) return;
+  el.textContent = texto;
+  el.className = 'sync-status ' + (ok ? 'ok' : 'wait');
+}
+
 async function sincronizarDados() {
-  const lista = document.getElementById('lista-roteiro');
-  if (lista && !db.modelos.length) {
-    lista.innerHTML = '<p style="color:#fde68a;font-size:13px;">Conectando ao banco de dados...</p>';
-  }
+  atualizarStatusSync('● Sincronizando...', false);
   try {
     const resp = await fetch(API_URL + '&t=' + Date.now(), {
       method: 'GET',
@@ -49,18 +56,32 @@ async function sincronizarDados() {
     if (!data || typeof data !== 'object') throw new Error('Resposta inválida');
 
     db = Object.assign(db, data);
+    db.syncedAt = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
     localStorage.setItem(DB_KEY, JSON.stringify(db));
 
     if (!estado.playlistId && db.playlists && db.playlists.length) {
       estado.playlistId = db.playlists[0].id;
     }
+    atualizarStatusSync(`● Atualizado (${db.syncedAt})`, true);
     renderizar();
   } catch (err) {
     console.error('Erro na sincronização:', err);
-    if (lista) {
-      lista.innerHTML = `<p style="color:#f87171;font-size:13px;"><b>Erro ao buscar dados:</b><br>${err.message}</p>`;
+    if (db.syncedAt) {
+      atualizarStatusSync(`● Offline (base local ${db.syncedAt})`, false);
+    } else {
+      atualizarStatusSync('● Aguardando sincronização', false);
     }
   }
+}
+
+function baixarBackupLocal() {
+  const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `vigiai-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
 function getPlaylistAtual() {
@@ -103,6 +124,56 @@ function escolherMissa(id) {
   const pop = document.getElementById('mass-popover');
   if (pop) pop.classList.remove('open');
   emitirEstado();
+}
+
+function mudarAbaSecretaria(aba, btn) {
+  abaSecretaria = aba;
+  document.querySelectorAll('.sec-tab').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  renderizarSecretaria();
+}
+
+function renderizarSecretaria() {
+  const box = document.getElementById('secretaria-conteudo');
+  if (!box) return;
+
+  if (abaSecretaria === 'resumo') {
+    box.innerHTML = `
+      <h2 style="color:#fde68a;margin-bottom:6px;">Resumo do Banco de Dados</h2>
+      <p style="color:#94a3b8;font-size:13px;margin-bottom:18px;">Base local sincronizada com a planilha do Google.</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;">
+        <div class="sec-card"><div style="font-size:12px;color:#94a3b8;font-weight:700;">Músicas no Acervo</div><div style="font-size:32px;color:#fde68a;font-weight:800;margin-top:4px;">${(db.musicas || []).length}</div></div>
+        <div class="sec-card"><div style="font-size:12px;color:#94a3b8;font-weight:700;">Horários (Playlists)</div><div style="font-size:32px;color:#fde68a;font-weight:800;margin-top:4px;">${(db.playlists || []).length}</div></div>
+        <div class="sec-card"><div style="font-size:12px;color:#94a3b8;font-weight:700;">Modelos de Missa</div><div style="font-size:32px;color:#fde68a;font-weight:800;margin-top:4px;">${(db.modelos || []).length}</div></div>
+        <div class="sec-card"><div style="font-size:12px;color:#94a3b8;font-weight:700;">Avisos Ativos</div><div style="font-size:32px;color:#fde68a;font-weight:800;margin-top:4px;">${(db.recados || []).filter(r => r.ativo).length}</div></div>
+      </div>`;
+  } else if (abaSecretaria === 'musicas') {
+    box.innerHTML = (db.musicas || []).map(m => `
+      <div class="sec-card">
+        <div style="font-weight:700;color:#fde68a;">${m.titulo}</div>
+        <div style="font-size:12px;color:#94a3b8;margin-top:2px;">${m.momento} • ${m.interprete}</div>
+        <div style="font-size:12px;color:#cbd5e1;margin-top:8px;white-space:pre-line;">${(m.refrao || '').slice(0, 180)}</div>
+      </div>`).join('') || '<p style="color:#94a3b8;">Nenhuma música carregada.</p>';
+  } else if (abaSecretaria === 'playlists') {
+    box.innerHTML = (db.playlists || []).map(p => `
+      <div class="sec-card">
+        <div style="font-weight:700;color:#7dd3fc;">${p.nome}</div>
+        <div style="font-size:12px;color:#94a3b8;margin-top:2px;">Modelo: ${p.modeloId} • Músicas vinculadas: ${(p.musicaIds || []).length}</div>
+      </div>`).join('') || '<p style="color:#94a3b8;">Nenhum horário cadastrado.</p>';
+  } else if (abaSecretaria === 'modelos') {
+    box.innerHTML = (db.modelos || []).map(mod => `
+      <div class="sec-card">
+        <div style="font-weight:700;color:#fde68a;">${mod.nome} (${mod.id})</div>
+        <div style="font-size:12px;color:#94a3b8;margin-top:4px;">Salmo: ${mod.salmoRefrao || '—'}</div>
+        <div style="font-size:12px;color:#94a3b8;margin-top:2px;">Leituras: ${(mod.leituras || []).map(l => l.titulo).join(', ') || '—'}</div>
+      </div>`).join('') || '<p style="color:#94a3b8;">Nenhum modelo carregado.</p>';
+  } else if (abaSecretaria === 'recados') {
+    box.innerHTML = (db.recados || []).map(r => `
+      <div class="sec-card">
+        <div style="font-weight:700;color:${r.ativo ? '#4ade80' : '#94a3b8'};">${r.titulo} ${r.ativo ? '(Ativo)' : '(Inativo)'}</div>
+        <div style="font-size:12.5px;color:#cbd5e1;margin-top:4px;white-space:pre-line;">${r.texto}</div>
+      </div>`).join('') || '<p style="color:#94a3b8;">Nenhum aviso cadastrado.</p>';
+  }
 }
 
 function montarRoteiroCompleto() {
@@ -215,7 +286,7 @@ function montarRoteiroCompleto() {
   return itens;
 }
 
-// Busca de Música (Local + Internet via Apps Script)
+// Busca de Música (Acervo Local + 1 Slide Temporário da Internet)
 function abrirModalBusca() {
   const m = document.getElementById('modal-busca');
   if (m) m.classList.add('open');
@@ -248,7 +319,7 @@ function renderizarBuscaLocal() {
         </div>
         <button class="btn-green" onclick="projetarMusicaDireta('${m.id}')">Projetar</button>
       </div>
-    `).join('') || '<p style="color:#94a3b8;font-size:12px;">Nenhuma música encontrada no acervo.</p>');
+    `).join('') || '<p style="color:#94a3b8;font-size:12px;">Não encontrada no acervo local. Clique em <b>Buscar na Internet</b>.</p>');
 }
 
 function projetarMusicaDireta(mid) {
@@ -273,7 +344,7 @@ async function buscarMusicaNaInternet() {
   const box = document.getElementById('resultados-busca-web');
   if (!q || !box) return;
 
-  box.innerHTML = '<p style="color:#fde68a;font-size:12px;">Buscando músicas na internet...</p>';
+  box.innerHTML = '<p style="color:#fde68a;font-size:12px;">Buscando música na internet...</p>';
   const baseApi = API_URL.split('?')[0];
 
   try {
@@ -285,14 +356,14 @@ async function buscarMusicaNaInternet() {
       return;
     }
 
-    box.innerHTML = `<div style="font-size:11px;color:#fde68a;font-weight:700;margin-bottom:6px;">RESULTADOS DA INTERNET (${lista.length})</div>` +
+    box.innerHTML = `<div style="font-size:11px;color:#fde68a;font-weight:700;margin-bottom:6px;">INTERNET (SLIDE TEMPORÁRIO)</div>` +
       lista.map(it => `
         <div class="search-result-item">
           <div>
             <div style="font-weight:700;font-size:13px;">${it.titulo}</div>
             <div style="font-size:11px;color:#94a3b8;">${it.interprete}</div>
           </div>
-          <button class="btn-green" onclick="baixarEProjetarWeb('${it.titulo.replace(/'/g, "\\'")}', '${it.interprete.replace(/'/g, "\\'")}')">Baixar e Projetar</button>
+          <button class="btn-green" onclick="baixarEProjetarTemporario('${it.titulo.replace(/'/g, "\\'")}', '${it.interprete.replace(/'/g, "\\'")}')">Projetar 1 Slide</button>
         </div>
       `).join('');
   } catch (err) {
@@ -300,7 +371,7 @@ async function buscarMusicaNaInternet() {
   }
 }
 
-async function baixarEProjetarWeb(titulo, interprete) {
+async function baixarEProjetarTemporario(titulo, interprete) {
   const baseApi = API_URL.split('?')[0];
   try {
     const resp = await fetch(`${baseApi}?action=getLyrics&titulo=${encodeURIComponent(titulo)}&interprete=${encodeURIComponent(interprete)}&t=${Date.now()}`);
@@ -309,14 +380,19 @@ async function baixarEProjetarWeb(titulo, interprete) {
       alert('Não foi possível obter a letra completa automaticamente para "' + titulo + '".');
       return;
     }
-    const blocos = String(res.letra).split(/\n\s*\n/).map(b => b.trim()).filter(Boolean);
-    const slides = blocos.map((b, i) => ({
-      tipo: i === 1 ? 'refrao' : 'estrofe',
-      rotulo: i === 1 ? 'Refrão' : `Estrofe ${i + 1}`,
-      texto: b
-    }));
+
+    // Exibe em 1 único slide temporário, sem salvar no BD
     fecharModalBusca();
-    estado = { ...estado, modo: 'slide', itemId: 'WEB-' + Date.now(), titulo, isMusic: true, slides, indice: 0, blackout: false };
+    estado = {
+      ...estado,
+      modo: 'slide',
+      itemId: 'TEMP-' + Date.now(),
+      titulo: titulo + ' (Temporário)',
+      isMusic: true,
+      slides: [{ tipo: 'estrofe', rotulo: 'Slide Temporário', texto: String(res.letra).trim() }],
+      indice: 0,
+      blackout: false
+    };
     emitirEstado();
   } catch (err) {
     alert('Falha ao baixar a letra: ' + err.message);
@@ -375,23 +451,10 @@ function renderizar() {
   const corRef = (db.config && db.config.corRefrao) || '#FDE68A';
   const corTxt = (db.config && db.config.corTexto) || '#FFFFFF';
 
-  // Secretaria resumo
-  const secResumo = document.getElementById('secretaria-resumo');
-  if (secResumo) {
-    secResumo.innerHTML = [
-      { label: 'Músicas no Acervo', val: (db.musicas || []).length },
-      { label: 'Horários (Playlists)', val: (db.playlists || []).length },
-      { label: 'Modelos de Missa', val: (db.modelos || []).length },
-      { label: 'Avisos Ativos', val: (db.recados || []).filter(r => r.ativo).length }
-    ].map(c => `
-      <div style="background:#161f33;border:1px solid #263248;border-radius:12px;padding:18px;">
-        <div style="font-size:12px;color:#94a3b8;font-weight:700;">${c.label}</div>
-        <div style="font-size:32px;color:#fde68a;font-weight:800;margin-top:6px;">${c.val}</div>
-      </div>
-    `).join('');
-  }
+  if (db.syncedAt) atualizarStatusSync(`● Atualizado (${db.syncedAt})`, true);
 
-  // Seletor clicável de missas
+  renderizarSecretaria();
+
   const plAtual = getPlaylistAtual();
   const lblMass = document.getElementById('label-mass-ativa');
   const popMass = document.getElementById('mass-popover');
@@ -414,7 +477,7 @@ function renderizar() {
             <div class="s">${it.sub}</div>
           </div>
         `).join('')
-      : '<p style="color:#94a3b8;font-size:13px;">Clique em <b>Atualizar Dados</b> para carregar o roteiro da missa.</p>';
+      : '<p style="color:#94a3b8;font-size:13px;">Aguardando sincronização do banco de dados...</p>';
   }
 
   const grade = document.getElementById('grade-slides');
@@ -422,9 +485,9 @@ function renderizar() {
     document.getElementById('titulo-item-ativo').textContent = estado.titulo;
     document.getElementById('contador-slides').textContent = estado.modo === 'slide' ? `${estado.indice + 1}/${estado.slides.length}` : 'Capa';
     grade.innerHTML = estado.slides.map((s, i) => `
-      <div class="slide-card ${s.tipo === 'refrao' ? 'refrao' : ''} ${i === estado.indice ? 'active' : ''}" onclick="selecionarSlide(${i})">
+      <div class="slide-card ${s.tipo === 'refrao' ? 'refrao' : 'estrofe'} ${i === estado.indice ? 'active' : ''}" onclick="selecionarSlide(${i})">
         <div class="slide-label">${s.rotulo || `Slide ${i + 1}`}</div>
-        ${estado.isMusic ? String(s.texto || '').toUpperCase() : s.texto}
+        <div>${estado.isMusic ? String(s.texto || '').toUpperCase() : s.texto}</div>
       </div>
     `).join('');
   }
@@ -477,4 +540,4 @@ document.addEventListener('keydown', (e) => {
 });
 
 renderizar();
-if (document.getElementById('lista-roteiro') || document.getElementById('secretaria-resumo')) sincronizarDados();
+if (document.getElementById('lista-roteiro') || document.getElementById('secretaria-conteudo')) sincronizarDados();
