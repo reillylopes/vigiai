@@ -71,7 +71,7 @@ button:hover { background: var(--card-hover); }
 }
 .topbar-actions { display: flex; gap: 8px; align-items: center; }
 
-/* Bloco Atualizar + Status ao lado do horário */
+/* Bloco Atualizar + Status */
 .sync-wrap { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .sync-status { font-size: 10.5px; color: var(--muted); font-weight: 600; padding-left: 2px; }
 .sync-status.ok { color: #4ade80; }
@@ -122,7 +122,7 @@ button:hover { background: var(--card-hover); }
 .playlist-item .t { font-weight: 700; font-size: 13px; }
 .playlist-item .s { font-size: 11px; color: var(--muted); margin-top: 2px; }
 
-/* Cards de visualização compactos (SEM cortar texto; cores distintas refrão vs estrofe) */
+/* Cards de visualização compactos */
 .slides-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .slide-card {
   padding: 8px 10px;
@@ -197,7 +197,7 @@ button:hover { background: var(--card-hover); }
 }
 .parish-logo-box img { max-width: 100%; max-height: 135px; object-fit: contain; }
 
-/* Rodapé discreto (R2AL menor) */
+/* Rodapé discreto */
 .rodape-discreto {
   display: flex; align-items: center; justify-content: center; gap: 12px;
   padding: 8px 16px; background: var(--surface); border-top: 1px solid var(--border);
@@ -240,7 +240,7 @@ button:hover { background: var(--card-hover); }
   border: 1px solid var(--border); margin-bottom: 8px;
 }
 
-/* Telão (mantido intacto) */
+/* Telão */
 #telao-body {
   width: 100vw; height: 100vh; background: #05080f center/cover no-repeat;
   display: flex; align-items: center; justify-content: center; text-align: center;
