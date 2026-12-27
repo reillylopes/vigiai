@@ -9,17 +9,20 @@
 <body class="portal-body">
   <main class="portal-card">
     <img src="assets/logo-vigiai.jpeg" alt="Vigiai" class="portal-logo" />
-    <p class="portal-sub">Escolha o módulo para iniciar em janela dedicada:</p>
+    <p class="portal-sub">Escolha o módulo para iniciar:</p>
 
     <div class="portal-actions">
       <button class="btn-gold" onclick="abrirPopup('operador.html', 'VigiaiOperador', 1366, 820)">
         Abrir Operador
       </button>
-      <button class="btn-outline" onclick="abrirPopup('secretaria.html', 'VigiaiSecretaria', 1200, 780)">
+      <button class="btn-outline" onclick="abrirPopup('secretaria.html', 'VigiaiSecretaria', 1280, 820)">
         Abrir Secretaria
       </button>
       <button class="btn-blue" onclick="abrirPopup('telao.html', 'VigiaiTelao', 1280, 720)">
         Abrir Telão (HDMI)
+      </button>
+      <button onclick="abrirPopup('admin.html', 'VigiaiAdmin', 980, 700)" style="font-size:12px;color:#94a3b8;">
+        Administrador do Sistema
       </button>
     </div>
 
@@ -37,9 +40,7 @@
       const top = Math.max(0, (screen.height - altura) / 2);
       const features = `popup=yes,width=${largura},height=${altura},left=${left},top=${top},menubar=no,toolbar=no,location=no,status=no,resizable=yes,scrollbars=no`;
       const win = window.open(url, nome, features);
-      if (!win) {
-        alert('O navegador bloqueou o pop-up. Permita pop-ups para este site e tente novamente.');
-      }
+      if (!win) alert('Permita pop-ups para este site e tente novamente.');
     }
   </script>
 </body>
