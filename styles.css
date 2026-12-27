@@ -211,4 +211,160 @@ button:hover { background: var(--card-hover); }
 }
 .mirror-overlay { position: absolute; inset: 0; background: #000; opacity: .5; }
 .mirror-text { position: relative; z-index: 2; font-size: 12px; font-weight: 700; white-space: pre-line; }
-.mirror
+.mirror-clock {
+  position: absolute; top: 8px; right: 10px; z-index: 3; font-size: 11px; font-weight: 700;
+  background: rgba(7,11,20,.65); padding: 2px 6px; border-radius: 4px;
+}
+.clock-panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; text-align: center; }
+.clock-digits { font-size: 28px; font-weight: 800; letter-spacing: .06em; color: var(--gold-1); margin: 4px 0 8px; }
+.parish-logo-box {
+  margin-top: 14px; padding: 18px 14px; border-radius: 12px;
+  background: #070b14; border: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: center; min-height: 150px;
+}
+.parish-logo-box img { max-width: 100%; max-height: 135px; object-fit: contain; }
+
+/* Rodapé discreto */
+.rodape-discreto {
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  padding: 8px 16px; background: var(--surface); border-top: 1px solid var(--border);
+  font-size: 10px; letter-spacing: .12em; color: var(--muted);
+}
+.rodape-discreto .logo-r2al { height: 18px; width: auto; object-fit: contain; }
+.rodape-discreto .logo-paroquia-sm { height: 26px; width: auto; object-fit: contain; }
+
+/* =====================================================
+   SECRETARIA & ADMIN (LAYOUT LIMPO EM 2 COLUNAS)
+   ===================================================== */
+.sec-tabs {
+  display: flex; gap: 6px; padding: 10px 20px 0;
+  background: var(--surface); border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+}
+.sec-tab {
+  border-radius: 10px 10px 0 0; border-bottom: none;
+  background: transparent; color: var(--muted); padding: 10px 16px;
+  font-size: 12.5px; white-space: nowrap;
+}
+.sec-tab.active {
+  background: var(--bg); color: var(--gold-1);
+  border-color: var(--border);
+}
+.sec-grid-2 {
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 960px) { .sec-grid-2 { grid-template-columns: 1fr; } }
+
+.sec-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 12px;
+}
+.sec-list-item {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  margin-bottom: 8px;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  transition: 0.15s;
+}
+.sec-list-item:hover { background: var(--card-hover); }
+.sec-list-item.active {
+  border-color: var(--blue);
+  background: rgba(14, 165, 233, 0.16);
+}
+.form-group { margin-bottom: 12px; }
+.form-group label {
+  display: block; font-size: 11px; font-weight: 800;
+  color: var(--muted); text-transform: uppercase;
+  margin-bottom: 5px; letter-spacing: .05em;
+}
+.form-group input,
+.form-group select,
+.form-group textarea {
+  width: 100%;
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 10px 12px;
+  border-radius: 9px;
+  font-family: inherit;
+  font-size: 13px;
+}
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus {
+  outline: none;
+  border-color: var(--blue);
+}
+.form-group textarea { min-height: 110px; resize: vertical; line-height: 1.45; }
+
+.chk-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 10px; border-radius: 9px;
+  background: var(--card); border: 1px solid var(--border);
+  font-size: 12.5px; cursor: pointer;
+}
+.chk-row input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--green); }
+
+.sec-toast {
+  position: fixed; bottom: 52px; right: 20px; z-index: 200;
+  background: var(--green); color: #fff;
+  padding: 11px 18px; border-radius: 10px;
+  font-size: 13px; font-weight: 700; display: none;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+}
+
+/* Modal de Busca / Picker */
+.modal-backdrop {
+  display: none; position: fixed; inset: 0; background: rgba(2,6,23,0.82);
+  z-index: 100; align-items: center; justify-content: center; padding: 16px;
+}
+.modal-backdrop.open { display: flex; }
+.modal-box {
+  width: min(620px, 95vw); max-height: 85vh; overflow-y: auto;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px;
+}
+.modal-box h3 { margin-bottom: 10px; font-size: 16px; color: var(--gold-1); }
+.modal-search-row { display: flex; gap: 8px; margin-bottom: 12px; }
+.modal-search-row input {
+  flex: 1; background: var(--card); border: 1px solid var(--border); color: var(--text);
+  padding: 10px 12px; border-radius: 10px; font-size: 13px;
+}
+.search-result-item {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  padding: 10px 12px; border-radius: 10px; background: var(--card);
+  border: 1px solid var(--border); margin-bottom: 8px;
+}
+
+/* Telão */
+#telao-body {
+  width: 100vw; height: 100vh; background: #05080f center/cover no-repeat;
+  display: flex; align-items: center; justify-content: center; text-align: center;
+  position: relative; overflow: hidden; cursor: pointer;
+}
+#telao-overlay { position: absolute; inset: 0; background: #000; opacity: .55; z-index: 1; }
+#telao-text {
+  position: relative; z-index: 2; max-width: 90vw; font-size: clamp(32px, 4.2vw, 64px);
+  font-weight: 700; line-height: 1.3; white-space: pre-line;
+  text-shadow: 0 4px 24px rgba(0,0,0,.9);
+}
+#telao-clock {
+  position: fixed; top: 24px; right: 32px; z-index: 3; font-size: 26px; font-weight: 700;
+  background: rgba(7,11,20,.55); padding: 6px 14px; border-radius: 8px; display: none;
+}
+#telao-hint {
+  position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 4;
+  font-size: 12px; color: rgba(255,255,255,.55); background: rgba(0,0,0,.5);
+  padding: 6px 12px; border-radius: 999px; transition: opacity .4s;
+}
