@@ -1,6 +1,7 @@
 const API_URL = 'https://script.google.com/macros/s/AKfycbzu9SJzGSrGuuQuAAuhlUvEww462t0l29TzeilAhuTHaAH-nIesl24eFB6Gs83KjCzaNA/exec?action=getData';
 const DB_KEY = 'VIGIAI_DB_LOCAL_V2';
 const STATE_KEY = 'VIGIAI_STATE_V2';
+const SYNC_META_KEY = 'VIGIAI_SYNC_META_V2';
 const bc = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('VIGIAI_CHANNEL_V2') : null;
 
 let db = {
@@ -11,8 +12,7 @@ let db = {
   modelos: [],
   playlists: [],
   recados: [],
-  imagensDrive: [],
-  syncedAt: ''
+  imagensDrive: []
 };
 
 let estado = {
@@ -36,6 +36,14 @@ try {
   if (stSalvo) estado = Object.assign(estado, JSON.parse(stSalvo));
 } catch (e) {}
 
+function lerMetaSync() {
+  try { return JSON.parse(localStorage.getItem(SYNC_META_KEY) || '{}'); } catch (e) { return {}; }
+}
+
+function salvarMetaSync(meta) {
+  localStorage.setItem(SYNC_META_KEY, JSON.stringify(meta));
+}
+
 function atualizarStatusSync(texto, ok) {
   const el = document.getElementById('sync-status');
   if (!el) return;
@@ -44,33 +52,47 @@ function atualizarStatusSync(texto, ok) {
 }
 
 async function sincronizarDados() {
+  const metaAnterior = lerMetaSync();
   atualizarStatusSync('● Sincronizando...', false);
+
   try {
-    const resp = await fetch(API_URL + '&t=' + Date.now(), {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20000);
+
+    const resp = await fetch(`${API_URL}&t=${Date.now()}`, {
       method: 'GET',
       mode: 'cors',
-      cache: 'no-store'
+      cache: 'no-store',
+      signal: controller.signal
     });
-    if (!resp.ok) throw new Error('Status HTTP ' + resp.status);
-    const data = await resp.json();
-    if (!data || typeof data !== 'object') throw new Error('Resposta inválida');
+    clearTimeout(timer);
 
-    db = Object.assign(db, data);
-    db.syncedAt = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const data = await resp.json();
+    if (!data || typeof data !== 'object' || !Array.isArray(data.musicas)) {
+      throw new Error('JSON inesperado do Apps Script');
+    }
+
+    db = Object.assign({}, db, data);
     localStorage.setItem(DB_KEY, JSON.stringify(db));
 
-    if (!estado.playlistId && db.playlists && db.playlists.length) {
+    const agora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    salvarMetaSync({ lastSync: agora, ok: true });
+
+    if (!estado.playlistId && db.playlists?.length) {
       estado.playlistId = db.playlists[0].id;
     }
-    atualizarStatusSync(`● Atualizado (${db.syncedAt})`, true);
+
+    atualizarStatusSync(`● Atualizado (${agora})`, true);
     renderizar();
   } catch (err) {
-    console.error('Erro na sincronização:', err);
-    if (db.syncedAt) {
-      atualizarStatusSync(`● Offline (base local ${db.syncedAt})`, false);
+    console.warn('Falha ao sincronizar com Apps Script:', err);
+    if (metaAnterior.lastSync && (db.musicas?.length || db.modelos?.length)) {
+      atualizarStatusSync(`● Base local (${metaAnterior.lastSync})`, false);
     } else {
-      atualizarStatusSync('● Aguardando sincronização', false);
+      atualizarStatusSync(`● Sem conexão (${err.name === 'AbortError' ? 'tempo esgotado' : 'erro API'})`, false);
     }
+    renderizar();
   }
 }
 
@@ -138,9 +160,12 @@ function renderizarSecretaria() {
   if (!box) return;
 
   if (abaSecretaria === 'resumo') {
+    const meta = lerMetaSync();
     box.innerHTML = `
       <h2 style="color:#fde68a;margin-bottom:6px;">Resumo do Banco de Dados</h2>
-      <p style="color:#94a3b8;font-size:13px;margin-bottom:18px;">Base local sincronizada com a planilha do Google.</p>
+      <p style="color:#94a3b8;font-size:13px;margin-bottom:18px;">
+        Base local no navegador ${meta.lastSync ? `(última sync: ${meta.lastSync})` : '(aguardando primeira sync)'}.
+      </p>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;">
         <div class="sec-card"><div style="font-size:12px;color:#94a3b8;font-weight:700;">Músicas no Acervo</div><div style="font-size:32px;color:#fde68a;font-weight:800;margin-top:4px;">${(db.musicas || []).length}</div></div>
         <div class="sec-card"><div style="font-size:12px;color:#94a3b8;font-weight:700;">Horários (Playlists)</div><div style="font-size:32px;color:#fde68a;font-weight:800;margin-top:4px;">${(db.playlists || []).length}</div></div>
@@ -286,7 +311,6 @@ function montarRoteiroCompleto() {
   return itens;
 }
 
-// Busca de Música (Acervo Local + 1 Slide Temporário da Internet)
 function abrirModalBusca() {
   const m = document.getElementById('modal-busca');
   if (m) m.classList.add('open');
@@ -381,7 +405,6 @@ async function baixarEProjetarTemporario(titulo, interprete) {
       return;
     }
 
-    // Exibe em 1 único slide temporário, sem salvar no BD
     fecharModalBusca();
     estado = {
       ...estado,
@@ -451,7 +474,10 @@ function renderizar() {
   const corRef = (db.config && db.config.corRefrao) || '#FDE68A';
   const corTxt = (db.config && db.config.corTexto) || '#FFFFFF';
 
-  if (db.syncedAt) atualizarStatusSync(`● Atualizado (${db.syncedAt})`, true);
+  const meta = lerMetaSync();
+  if (meta.lastSync && (db.musicas?.length || db.modelos?.length)) {
+    atualizarStatusSync(`● Base local (${meta.lastSync})`, false);
+  }
 
   renderizarSecretaria();
 
