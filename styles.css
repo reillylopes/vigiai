@@ -11,6 +11,7 @@
   --blue: #0ea5e9;
   --green: #16a34a;
   --orange: #d97706;
+  --red: #ef4444;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -56,6 +57,8 @@ button:hover { background: var(--card-hover); }
 .btn-green { background: var(--green); border-color: var(--green); color: #fff; }
 .btn-warn { background: var(--orange); border-color: var(--orange); color: #fff; }
 .btn-outline { background: transparent; border-color: var(--gold-2); color: var(--gold-1); }
+.btn-danger { background: rgba(239, 68, 68, 0.16); border-color: var(--red); color: #fca5a5; }
+.btn-danger:hover { background: rgba(239, 68, 68, 0.30); }
 
 /* Layout Principal */
 .app-shell { display: flex; flex-direction: column; height: 100vh; }
@@ -78,14 +81,14 @@ button:hover { background: var(--card-hover); }
 }
 
 .brand-logo {
-  height: 60px; /* +43% maior */
+  height: 60px;
   width: auto;
   border-radius: 8px;
   display: block;
   object-fit: contain;
 }
 
-/* ALTURA PADRONIZADA (38px) PARA TODOS OS CAMPOS E BOTÕES DA BARRA SUPERIOR */
+/* Altura padronizada (38px) na barra superior */
 .role-tag,
 .mass-selector-btn,
 .topbar button,
@@ -111,90 +114,31 @@ button:hover { background: var(--card-hover); }
   border: 1px solid rgba(14, 165, 233, 0.35);
 }
 
-.mass-selector-wrap {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-}
-
-.mass-selector-btn {
-  background: var(--card);
-  border: 1px solid var(--border);
-  color: var(--gold-1);
-  gap: 8px;
-}
-
-.mass-selector-btn:hover {
-  border-color: var(--gold-2);
-}
-
+.mass-selector-wrap { position: relative; display: inline-flex; align-items: center; }
+.mass-selector-btn { background: var(--card); border: 1px solid var(--border); color: var(--gold-1); gap: 8px; }
+.mass-selector-btn:hover { border-color: var(--gold-2); }
 .mass-popover {
-  display: none;
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
-  min-width: 240px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 6px;
-  z-index: 50;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
+  display: none; position: absolute; top: calc(100% + 6px); left: 0;
+  min-width: 240px; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 12px; padding: 6px; z-index: 50; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.6);
 }
 .mass-popover.open { display: block; }
 .mass-option {
-  width: 100%;
-  height: auto;
-  text-align: left;
-  padding: 10px 12px;
-  border-radius: 8px;
-  border: none;
-  background: transparent;
-  color: var(--text);
-  font-size: 13px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+  width: 100%; height: auto; text-align: left; padding: 10px 12px; border-radius: 8px;
+  border: none; background: transparent; color: var(--text); font-size: 13px;
+  display: flex; justify-content: space-between; align-items: center;
 }
 .mass-option:hover { background: var(--card-hover); }
 .mass-option.active { background: rgba(14, 165, 233, 0.18); color: #7dd3fc; }
 
-/* Botão Atualizar e Status lado a lado */
-.sync-wrap {
-  display: inline-flex;
-  flex-direction: row;
-  align-items: center;
-  gap: 10px;
-}
+.sync-wrap { display: inline-flex; flex-direction: row; align-items: center; gap: 10px; }
+.sync-status { background: rgba(15, 22, 37, 0.9); border: 1px solid var(--border); color: var(--muted); }
+.sync-status.ok { color: #4ade80; border-color: rgba(74, 222, 128, 0.45); background: rgba(22, 163, 74, 0.12); }
+.sync-status.wait { color: #fbbf24; border-color: rgba(251, 191, 36, 0.45); background: rgba(217, 119, 6, 0.12); }
+.topbar-actions { display: flex; align-items: center; gap: 10px; }
 
-.sync-status {
-  background: rgba(15, 22, 37, 0.9);
-  border: 1px solid var(--border);
-  color: var(--muted);
-}
-
-.sync-status.ok {
-  color: #4ade80;
-  border-color: rgba(74, 222, 128, 0.45);
-  background: rgba(22, 163, 74, 0.12);
-}
-
-.sync-status.wait {
-  color: #fbbf24;
-  border-color: rgba(251, 191, 36, 0.45);
-  background: rgba(217, 119, 6, 0.12);
-}
-
-.topbar-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-/* Grade de 3 colunas */
-.live-grid {
-  flex: 1; display: grid; grid-template-columns: 340px 1fr 330px; overflow: hidden;
-}
+/* Grade de 3 colunas (Operador) */
+.live-grid { flex: 1; display: grid; grid-template-columns: 340px 1fr 330px; overflow: hidden; }
 .col { display: flex; flex-direction: column; border-right: 1px solid var(--border); overflow: hidden; }
 .col:last-child { border-right: none; }
 .col-head {
@@ -213,16 +157,16 @@ button:hover { background: var(--card-hover); }
 .playlist-item .t { font-weight: 700; font-size: 13px; }
 .playlist-item .s { font-size: 11px; color: var(--muted); margin-top: 2px; }
 
-/* Cards de visualização compactos */
-.slides-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+/* Cards de visualização de slides (Operador & Preview Secretaria) */
+.slides-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
 .slide-card {
-  padding: 8px 10px;
+  padding: 10px 12px;
   border-radius: 10px;
   border: 1px solid #334155;
   background: #111827;
   cursor: pointer;
   font-size: 11.5px;
-  line-height: 1.28;
+  line-height: 1.32;
   white-space: pre-line;
   min-height: 112px;
   display: flex;
@@ -251,13 +195,11 @@ button:hover { background: var(--card-hover); }
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: #93c5fd;
-  margin-bottom: 4px;
+  margin-bottom: 5px;
 }
 .slide-card.refrao .slide-label { color: #fcd34d; }
 
-.nav-bar {
-  display: flex; gap: 8px; padding: 10px 12px; background: var(--surface); border-top: 1px solid var(--border);
-}
+.nav-bar { display: flex; gap: 8px; padding: 10px 12px; background: var(--surface); border-top: 1px solid var(--border); }
 .nav-bar button { flex: 1; padding: 10px; }
 
 /* Espelho, Relógio e Logo da Paróquia */
@@ -269,86 +211,4 @@ button:hover { background: var(--card-hover); }
 }
 .mirror-overlay { position: absolute; inset: 0; background: #000; opacity: .5; }
 .mirror-text { position: relative; z-index: 2; font-size: 12px; font-weight: 700; white-space: pre-line; }
-.mirror-clock {
-  position: absolute; top: 8px; right: 10px; z-index: 3; font-size: 11px; font-weight: 700;
-  background: rgba(7,11,20,.65); padding: 2px 6px; border-radius: 4px;
-}
-
-.clock-panel {
-  background: var(--card); border: 1px solid var(--border); border-radius: 12px;
-  padding: 12px; text-align: center;
-}
-.clock-digits { font-size: 28px; font-weight: 800; letter-spacing: .06em; color: var(--gold-1); margin: 4px 0 8px; }
-
-.parish-logo-box {
-  margin-top: 14px; padding: 18px 14px; border-radius: 12px;
-  background: #070b14; border: 1px solid var(--border);
-  display: flex; align-items: center; justify-content: center;
-  min-height: 150px;
-}
-.parish-logo-box img { max-width: 100%; max-height: 135px; object-fit: contain; }
-
-/* Rodapé discreto */
-.rodape-discreto {
-  display: flex; align-items: center; justify-content: center; gap: 12px;
-  padding: 8px 16px; background: var(--surface); border-top: 1px solid var(--border);
-  font-size: 10px; letter-spacing: .12em; color: var(--muted);
-}
-.rodape-discreto .logo-r2al { height: 18px; width: auto; object-fit: contain; }
-.rodape-discreto .logo-paroquia-sm { height: 26px; width: auto; object-fit: contain; }
-
-/* Abas da Secretaria */
-.sec-tabs { display: flex; gap: 8px; padding: 12px 24px 0; background: var(--surface); border-bottom: 1px solid var(--border); }
-.sec-tab {
-  border-radius: 10px 10px 0 0; border-bottom: none; background: transparent; color: var(--muted);
-  padding: 10px 16px;
-}
-.sec-tab.active { background: var(--bg); color: var(--gold-1); border-color: var(--border); }
-.sec-card {
-  background: var(--card); border: 1px solid var(--border); border-radius: 12px;
-  padding: 14px; margin-bottom: 10px;
-}
-
-/* Modal de Busca */
-.modal-backdrop {
-  display: none; position: fixed; inset: 0; background: rgba(2,6,23,0.82);
-  z-index: 100; align-items: center; justify-content: center; padding: 16px;
-}
-.modal-backdrop.open { display: flex; }
-.modal-box {
-  width: min(620px, 95vw); max-height: 85vh; overflow-y: auto;
-  background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px;
-}
-.modal-box h3 { margin-bottom: 10px; font-size: 16px; color: var(--gold-1); }
-.modal-search-row { display: flex; gap: 8px; margin-bottom: 12px; }
-.modal-search-row input {
-  flex: 1; background: var(--card); border: 1px solid var(--border); color: var(--text);
-  padding: 10px 12px; border-radius: 10px; font-size: 13px;
-}
-.search-result-item {
-  display: flex; justify-content: space-between; align-items: center; gap: 10px;
-  padding: 10px 12px; border-radius: 10px; background: var(--card);
-  border: 1px solid var(--border); margin-bottom: 8px;
-}
-
-/* Telão */
-#telao-body {
-  width: 100vw; height: 100vh; background: #05080f center/cover no-repeat;
-  display: flex; align-items: center; justify-content: center; text-align: center;
-  position: relative; overflow: hidden; cursor: pointer;
-}
-#telao-overlay { position: absolute; inset: 0; background: #000; opacity: .55; z-index: 1; }
-#telao-text {
-  position: relative; z-index: 2; max-width: 90vw; font-size: clamp(32px, 4.2vw, 64px);
-  font-weight: 700; line-height: 1.3; white-space: pre-line;
-  text-shadow: 0 4px 24px rgba(0,0,0,.9);
-}
-#telao-clock {
-  position: fixed; top: 24px; right: 32px; z-index: 3; font-size: 26px; font-weight: 700;
-  background: rgba(7,11,20,.55); padding: 6px 14px; border-radius: 8px; display: none;
-}
-#telao-hint {
-  position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 4;
-  font-size: 12px; color: rgba(255,255,255,.55); background: rgba(0,0,0,.5);
-  padding: 6px 12px; border-radius: 999px; transition: opacity .4s;
-}
+.mirror
