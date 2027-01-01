@@ -2,7 +2,7 @@
    Rede primeiro para páginas (nunca serve versão velha do sistema com
    internet); cache só como reserva offline do esqueleto e dos assets.
    Dados da missa continuam no cache próprio do app (localStorage). */
-var CACHE = "vigiai-shell-v3";
+var CACHE = "vigiai-shell-v4";
 var SHELL = ["./", "index.html", "operador.html", "controle.html",
   "secretaria.html", "telao.html", "admin.html",
   "manifest-operador.webmanifest", "manifest-controle.webmanifest",

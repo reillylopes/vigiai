@@ -306,6 +306,18 @@ label.fl{display:block;font-size:11px;font-weight:800;letter-spacing:.1em;text-t
 .filter-chips button{border:1px solid var(--line2);background:transparent;color:var(--muted);border-radius:999px;
   padding:7px 13px;font-size:12.5px;font-weight:700;min-height:36px}
 .filter-chips button.active{color:#171106;background:linear-gradient(135deg,var(--gold),var(--gold2));border:none}
+/* Acervo compacto: filtro em uma linha rolável e lista baixa (só título + intérprete) */
+#pane-musicas .filter-chips{flex-wrap:nowrap;overflow-x:auto;margin:8px 0;padding-bottom:2px;scrollbar-width:thin}
+#pane-musicas .filter-chips button{flex:none;padding:4px 10px;font-size:12px;min-height:28px;white-space:nowrap}
+#acervo-lista{max-height:min(62vh,560px);overflow-y:auto;padding-right:2px}
+#acervo-lista .list-item{padding:7px 10px;margin-bottom:4px;border-radius:9px;flex-wrap:nowrap}
+#acervo-lista .acervo-linha{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#acervo-lista .list-item b{display:inline;font-size:13.5px}
+#acervo-lista .list-item small{display:inline;margin:0 0 0 6px;font-size:12px}
+#picker-resultados .result-item,#busca-resultados .result-item{padding:8px 10px;margin-bottom:5px}
+#picker-resultados .result-item small,#busca-resultados .result-item small{display:inline;margin:0 0 0 6px}
+#pane-musicas .sec-cols{grid-template-columns:minmax(400px,500px) minmax(0,1fr)}
+@media(max-width:920px){#pane-musicas .sec-cols{grid-template-columns:1fr}}
 .form-grid{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:12px;margin-bottom:12px}
 .warn-note{display:flex;gap:10px;align-items:flex-start;padding:13px 15px;border-radius:13px;font-size:13px;line-height:1.55;
   background:var(--amber-soft);border:1px solid rgba(242,176,78,.5);color:#ffe3ae;margin-top:14px}
@@ -2358,6 +2370,7 @@ body[data-tela="operador"] .simbar{
                 <button class="btn btn-danger" onclick="excluirMusicaUI()">Excluir</button>
                 <button class="btn btn-green" onclick="salvarMusicaUI()">Salvar música</button>
               </div></div>
+            <p id="mus-meta" style="color:var(--muted);font-size:12.5px;margin:-6px 0 12px"></p>
             <div class="form-grid">
               <div><label class="fl" for="mus-titulo">Nome da música</label><input type="text" id="mus-titulo"></div>
               <div><label class="fl" for="mus-interprete">Intérprete</label><input type="text" id="mus-interprete"></div>
@@ -3314,7 +3327,7 @@ function renderBusca(){
     return (m.titulo+" "+m.interprete+" "+m.momento+" "+letra).toLowerCase().indexOf(q)>=0});
   $("busca-resultados").innerHTML=achadas.map(function(m){
     return '<div class="result-item"><div><b>'+esc(m.titulo)+"</b><small>"
-      +esc(m.interprete)+" · "+esc(m.momento)+" · "+m.slides.length+" slides · salva offline</small></div>"
+      +esc(m.interprete)+"</small></div>"
       +'<button class="btn btn-green" onclick="projetarDireto(\''+esc(m.id)+'\')">Projetar</button></div>';
   }).join("")||'<p style="color:var(--muted);font-size:13.5px">'
     +(bancoLocal
@@ -3657,7 +3670,7 @@ function renderPicker(){
   $("picker-resultados").innerHTML=lista.map(function(m){
     return '<div class="result-item"><div><b>'+esc(m.titulo)+"</b>"
       +(m.momento===momento?' <span class="chip gold">Sugerida p/ '+esc(momento)+"</span>":"")
-      +"<small>"+esc(m.interprete)+" · "+esc(m.momento)+" · "+m.slides.length+" slides</small></div>"
+      +"<small>"+esc(m.interprete)+"</small></div>"
       +'<button class="btn btn-green" onclick="escolherNoPicker(\''+esc(m.id)+'\')">Selecionar</button></div>';
   }).join("")||'<p style="color:var(--muted);font-size:13.5px">Nenhuma música encontrada.</p>';
 }
@@ -4153,10 +4166,8 @@ function renderAcervo(){
     return (acervoFiltro==="Todos"||m.momento===acervoFiltro)
       &&(m.titulo+" "+m.interprete+" "+m.momento).toLowerCase().indexOf(q)>=0});
   $("acervo-lista").innerHTML=lista.map(function(m){
-    return '<button class="list-item'+(String(m.id)===String(musicaSel)?" active":"")+'" onclick="selecionarMusica(\''+esc(m.id)+'\')">'
-      +"<span><b>"+esc(m.titulo)+"</b><small>"+esc(m.interprete)+"</small></span>"
-      +'<span class="tail" style="text-align:right"><span class="chip gold">'+esc(m.momento)+"</span>"
-      +'<small style="margin-top:5px">'+m.slides.length+" slides</small></span></button>"}).join("")
+    return '<button class="list-item'+(String(m.id)===String(musicaSel)?" active":"")+'" title="'+esc(m.titulo+" — "+m.interprete)+'" onclick="selecionarMusica(\''+esc(m.id)+'\')">'
+      +'<span class="acervo-linha"><b>'+esc(m.titulo)+"</b><small>"+esc(m.interprete)+"</small></span></button>"}).join("")
     ||'<p style="color:var(--muted);font-size:13.5px;padding:8px 2px">Nenhuma música com esse filtro. Tente outro termo ou momento.</p>';
 }
 function selecionarMusica(id){
@@ -4166,13 +4177,14 @@ function selecionarMusica(id){
   $("mus-momento").value=m.momento;
   $("mus-letra").value=m.slides.map(function(s){return s.texto}).join("\n\n");
   musRef=m.slides.map(function(s){return s.tipo==="refrao"});
+  $("mus-meta").textContent=m.momento+" · "+m.slides.length+" slide(s)";
   renderAcervo();previewMusica();
 }
 function novaMusica(){
   $("mus-editor-titulo").textContent="Nova música";musicaSel=-1;
   $("mus-titulo").value="";$("mus-interprete").value="";$("mus-momento").value="Entrada";
   $("mus-letra").value="";
-  musRef=[];renderAcervo();previewMusica();
+  musRef=[];$("mus-meta").textContent="";renderAcervo();previewMusica();
   $("mus-titulo").focus();
 }
 function previewMusica(){
