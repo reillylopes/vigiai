@@ -5051,7 +5051,67 @@ function desinstalarAcesso() {
   sair();
 }
 
-/* POST text/plain {action,payload,token?,deviceKey?} — sem preflight CORS. */
+/* POST text/plain {action,payload,token?,deviceKey?} — sem preflight CORS.
+   O Apps Script responde 302 para script.googleusercontent.com e alguns
+   navegadores (Safari/iOS) rebaixam o POST para GET no redirect, perdendo
+   o corpo: o servidor devolve o erro de envelope do doGet. Nesse caso —
+   e só nesse caso, que prova que nada executou — repete uma vez via
+   XMLHttpRequest. Erro de negócio (PIN errado etc.) nunca repete. */
+function ehErroEnvelope(dados) {
+  return !!(dados && dados.ok === false && dados.code === "ACAO_DESCONHECIDA" &&
+    /Use POST com envelope/i.test(dados.message || dados.mensagem || ""));
+}
+function tratarRespostaApi(action, status, txt) {
+  var dados = null;
+  try { dados = txt ? JSON.parse(txt) : null; } catch (e) { dados = null; }
+  if (status < 200 || status >= 300 || !dados || dados.ok === false) {
+    var msg = (dados && (dados.message || dados.mensagem || dados.erro || dados.error))
+      || ("A API respondeu " + status + " em " + action + ".");
+    var err = new Error(msg); err.status = status; err.dados = dados;
+    err.envelopePerdido = ehErroEnvelope(dados);
+    throw err;
+  }
+  return dados;
+}
+function enviarApiFetch(action, corpoTexto, timeoutMs) {
+  var controller = (typeof AbortController !== "undefined") ? new AbortController() : null;
+  var timer = setTimeout(function () { if (controller) controller.abort(); }, timeoutMs);
+  return fetch(API_URL, {
+    method: "POST",
+    mode: "cors",
+    credentials: "omit",
+    redirect: "follow",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: corpoTexto,
+    signal: controller ? controller.signal : undefined
+  }).then(function (resp) {
+    clearTimeout(timer);
+    return resp.text().then(function (txt) { return tratarRespostaApi(action, resp.status, txt); });
+  }, function (e) {
+    clearTimeout(timer);
+    if (e && e.name === "AbortError") throw new Error("A API demorou demais para responder (" + action + ").");
+    throw new Error("Sem conexão com a API (" + action + "). Verifique a internet e tente de novo.");
+  });
+}
+function enviarApiXHR(action, corpoTexto, timeoutMs) {
+  return new Promise(function (resolve, reject) {
+    var xhr = new XMLHttpRequest();
+    xhr.open("POST", API_URL, true);
+    xhr.setRequestHeader("Content-Type", "text/plain;charset=utf-8");
+    xhr.timeout = timeoutMs;
+    xhr.onload = function () {
+      try { resolve(tratarRespostaApi(action, xhr.status, xhr.responseText)); }
+      catch (e) { reject(e); }
+    };
+    xhr.onerror = function () {
+      reject(new Error("Sem conexão com a API (" + action + "). Verifique a internet e tente de novo."));
+    };
+    xhr.ontimeout = function () {
+      reject(new Error("A API demorou demais para responder (" + action + ")."));
+    };
+    xhr.send(corpoTexto);
+  });
+}
 function api(action, payload, opcoes) {
   opcoes = opcoes || {};
   if (!apiConfigurada())
@@ -5062,30 +5122,12 @@ function api(action, payload, opcoes) {
     if (sessao && sessao.token) corpo.token = sessao.token;
     if (deviceKey) corpo.deviceKey = deviceKey;
   }
-  var controller = (typeof AbortController !== "undefined") ? new AbortController() : null;
-  var timer = setTimeout(function () { if (controller) controller.abort(); }, opcoes.timeout || 30000);
-  return fetch(API_URL, {
-    method: "POST",
-    headers: { "Content-Type": "text/plain;charset=utf-8" },
-    body: JSON.stringify(corpo),
-    signal: controller ? controller.signal : undefined
-  }).then(function (resp) {
-    clearTimeout(timer);
-    return resp.text().then(function (txt) {
-      var dados = null;
-      try { dados = txt ? JSON.parse(txt) : null; } catch (e) { dados = null; }
-      if (!resp.ok || !dados || dados.ok === false) {
-        var msg = (dados && (dados.message || dados.mensagem || dados.erro || dados.error))
-          || ("A API respondeu " + resp.status + " em " + action + ".");
-        var err = new Error(msg); err.status = resp.status; err.dados = dados;
-        throw err;
-      }
-      return dados;
-    });
-  }, function (e) {
-    clearTimeout(timer);
-    if (e && e.name === "AbortError") throw new Error("A API demorou demais para responder (" + action + ").");
-    throw new Error("Sem conexão com a API (" + action + "). Verifique a internet e tente de novo.");
+  var corpoTexto = JSON.stringify(corpo);
+  var timeoutMs = opcoes.timeout || 30000;
+  return enviarApiFetch(action, corpoTexto, timeoutMs).catch(function (e) {
+    if (e && e.envelopePerdido && typeof XMLHttpRequest !== "undefined")
+      return enviarApiXHR(action, corpoTexto, timeoutMs);
+    throw e;
   });
 }
 function desembrulhar(dados) {
