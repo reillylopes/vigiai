@@ -22,7 +22,7 @@
  *
  * MULTI-PARÓQUIA (v2.1): um BD único para todas as paróquias, porque o
  * acervo de músicas/orações é compartilhado. Cada paróquia tem um slug
- * estável (ex.: 'coracao-de-maria') que é o seu ID em tudo:
+ * estável (ex.: 'cordemaria') que é o seu ID em tudo:
  *   - GLOBAIS (uma cópia só): Musicas, Oracoes_Banco, Oracoes_Fixas,
  *     Oracoes_Eucaristicas e Modelos_Missa (modelo-template somente
  *     leitura; não há action de gravar modelo). Em Musicas/Oracoes_Banco
@@ -45,7 +45,7 @@
  */
 
 var VERSAO = '2.1.0';
-var SLUG_PADRAO = 'coracao-de-maria'; // primeira paróquia (setup original)
+var SLUG_PADRAO = 'cordemaria'; // primeira paróquia (setup original)
 var BD_ID_FALLBACK = '1kxPYsm2-Cb9gGpt-g9Jd-lrHxAcDNbPUsfFPXLpN9Ec'; // BD_VIGIAI (produção)
 
 var PAPEIS = ['secretaria', 'admin', 'operador', 'controle'];
@@ -278,7 +278,7 @@ function gerarHashSetup(codigoInstalacao) {
 function validarSlug_(slug) {
   slug = texto_(slug || '', 60).trim().toLowerCase();
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) || slug.length < 3 || slug.length > 50) {
-    falha_('VALIDACAO', 'Slug inválido. Use minúsculas, dígitos e hífens (ex.: coracao-de-maria), 3 a 50 caracteres.');
+    falha_('VALIDACAO', 'Slug inválido. Use minúsculas, dígitos e hífens (ex.: cordemaria), 3 a 50 caracteres.');
   }
   return slug;
 }
@@ -290,7 +290,7 @@ function slugDoPayload_(payload) {
   return validarSlug_(bruto);
 }
 
-/** 'coracao-de-maria' → 'CORACAO_DE_MARIA' (pedaço das Script Properties). */
+/** 'cordemaria' → 'CORDEMARIA' (pedaço das Script Properties). */
 function chaveSlug_(slug) { return slug.toUpperCase().replace(/-/g, '_'); }
 
 /** Dono de uma linha particular; sem Paroquia_Id = paróquia padrão (legado). */
@@ -383,7 +383,7 @@ function validarLogoUrl_(v) {
 /* ============================ autenticação (por paróquia) ============================ */
 
 // PINs em Script Properties por slug: PIN_<SLUG>_SECRETARIA_HASH/SALT etc.
-// (slug em maiúsculas, hífen vira '_': PIN_CORACAO_DE_MARIA_ADMIN_HASH).
+// (slug em maiúsculas, hífen vira '_': PIN_CORDEMARIA_ADMIN_HASH).
 // Legado sem slug (PIN_SECRETARIA_HASH...) vale SÓ para a paróquia padrão.
 function pinGuardado_(slug, chavePapel) {
   var p = props_();
@@ -500,7 +500,7 @@ function gravarRegistroParoquia_(slug, identidade) {
   });
 }
 
-/** Setup da PRIMEIRA paróquia (coracao-de-maria), como sempre foi. */
+/** Setup da PRIMEIRA paróquia (cordemaria), como sempre foi. */
 function acaoSetup_(payload) {
   var slug = slugDoPayload_(payload);
   if (slug !== SLUG_PADRAO) {

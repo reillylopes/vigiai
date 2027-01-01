@@ -1,0 +1,8 @@
+# Cloudflare Pages (futuro vigiai.com.br): slug da paróquia por caminho.
+# Arquivos reais (operador.html etc.) têm prioridade sobre estas regras.
+# Secretaria da paróquia:        vigiai.com.br/cordemaria
+# Operador daquela igreja:       vigiai.com.br/cordemaria/operador
+# Controle daquela igreja:       vigiai.com.br/cordemaria/controle
+/:paroquia/operador  /operador.html?paroquia=:paroquia  200
+/:paroquia/controle  /controle.html?paroquia=:paroquia  200
+/:paroquia           /index.html?paroquia=:paroquia     200

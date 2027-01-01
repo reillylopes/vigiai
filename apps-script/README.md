@@ -3,7 +3,7 @@
 Backend seguro do Vigiai definitivo, **multi-paróquia**: um BD único para
 todas as paróquias (o acervo de músicas/orações é compartilhado), com
 missas, configurações, logo, capa e leituras separados por paróquia
-(slug estável, ex.: `coracao-de-maria`). Projeto **standalone** chamado
+(slug estável, ex.: `cordemaria`). Projeto **standalone** chamado
 **"Vigiai API"**, apontando para a planilha `BD_VIGIAI` pelo ID guardado
 em Script Property.
 O sistema atual não está em uso: não há compatibilidade com o front/API antigos,
@@ -42,7 +42,7 @@ Arquivos: `Codigo.gs` (tudo), `appsscript.json` (manifesto), `testes/teste-local
 5. **Conferir**: abrir `<URL>/exec?action=ping` → `{"ok":true,"app":"vigiai-api",...}`;
    `<URL>/exec?action=setupStatus` → `configurado:false`, `bdIdDefinido:true`
    (aceita `&paroquia=<slug>` para consultar uma paróquia específica).
-6. **Setup da primeira paróquia** (`coracao-de-maria`, uma única vez, pela tela
+6. **Setup da primeira paróquia** (`cordemaria`, uma única vez, pela tela
    do front novo ou por POST): action `setup` com `codigoInstalacao` + PINs da
    Secretaria, Admin e Operador (6–12 dígitos, todos diferentes) e,
    opcionalmente, `nome`, `logoUrl`, `corPrimaria`, `corDestaque`, `rodape`.
@@ -115,7 +115,7 @@ Arquivos: `Codigo.gs` (tudo), `appsscript.json` (manifesto), `testes/teste-local
 - **PINs só como hash SHA-256 com salt, por paróquia e papel**, em Script
   Properties: `PIN_<SLUG>_SECRETARIA_HASH/SALT`, `PIN_<SLUG>_ADMIN_*`,
   `PIN_<SLUG>_OPERADOR_*` (slug em maiúsculas, hífen vira `_`:
-  `PIN_CORACAO_DE_MARIA_ADMIN_HASH`; o papel `controle` usa o PIN do
+  `PIN_CORDEMARIA_ADMIN_HASH`; o papel `controle` usa o PIN do
   operador daquela paróquia). deviceKey idem: `DEVICE_<SLUG>_HASH/SALT`,
   formato `<slug>.<uuid>.<uuid>`. Comparação em tempo constante.
   5 erros → bloqueio de 15 min **por paróquia+papel**.
