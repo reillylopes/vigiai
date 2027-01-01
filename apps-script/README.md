@@ -193,6 +193,28 @@ paróquia aparece para todas, e **apagar apaga para todas**. Combine com as
 Secretarias: corrigir título/letra é bem-vindo; apagar só o que é erro de
 cadastro. A origem de cada cadastro fica registrada (`origemParoquiaId`).
 
+## Modo aberto (demonstração sem PIN) — temporário
+
+Decisão do dono em 2027-01-01: apresentar o projeto ao vivo sem PIN e
+bloquear depois. É uma chave liga/desliga, sem desmontar a segurança:
+
+- **Ligar**: Configurações do projeto → Propriedades do script →
+  `MODO_ABERTO` = `1`. O `setupStatus` passa a devolver `aberto:true` e o
+  front entra direto (Secretaria pelo site, Operador/Controle pelos
+  atalhos), com aviso "Modo demonstração sem PIN" na tela.
+- **O que abre**: leitura (`getData`), gravações da Secretaria (músicas,
+  orações da semana, recados, playlists, leituras, capa) e o controle
+  entre aparelhos — sem token/deviceKey, na paróquia do endereço.
+- **O que continua fechado mesmo aberto**: `setup` e
+  `cadastrarParoquia` (código de instalação), ações só de admin
+  (`saveConfig`, `saveParoquia`, `saveEstruturaMissa`) e apagar do
+  acervo global (`deleteMusica`, `deleteOracaoBanco`).
+- **RISCO**: quem tiver o link lê e edita o conteúdo da paróquia.
+  Não divulgue o endereço enquanto estiver aberto.
+- **Bloquear depois**: apagar a propriedade `MODO_ABERTO` (ou pôr `0`).
+  O PIN volta a ser obrigatório na hora, sem novo deploy — aí é só rodar
+  o setup e criar os PINs (passo 6 da implantação).
+
 ## Operação
 
 - **Trocar PINs / gerar nova deviceKey de uma paróquia** (perdeu o aparelho,
@@ -219,7 +241,7 @@ cadastro. A origem de cada cadastro fica registrada (`origemParoquiaId`).
   Códigos em `../contrato-api-v2.md`.
 - **Testes locais**: `node testes/teste-local.js` (mocks de
   SpreadsheetApp/PropertiesService/CacheService/LockService/DriveApp/Utilities;
-  131 verificações, incluindo multi-paróquia: PIN da A não grava/lê na B,
+  141 verificações, incluindo multi-paróquia: PIN da A não grava/lê na B,
   `getData` filtrado, cadastro de paróquia nova, acervo global nas duas,
   controle separado, legado da paróquia padrão). Rode antes de colar uma
   versão nova no editor.

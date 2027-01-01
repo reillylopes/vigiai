@@ -4968,6 +4968,7 @@ var deviceKey = null;            /* chave do aparelho do Operador (localStorage)
 var dbRaw = null;                /* último getData aplicado (sem base64 gigante) */
 var celebracaoAtual = null;
 var setupPendente = false;
+var modoAberto = false;          /* demonstração sem PIN (MODO_ABERTO no servidor) */
 var dirtySecretaria = false;
 var dadosPendentes = null;       /* getData baixado mas não aplicado (edição aberta) */
 var comandosVistos = {};
@@ -4978,7 +4979,7 @@ try { canalBC = ("BroadcastChannel" in window) ? new BroadcastChannel("vigiai-v2
 
 function apiConfigurada() { return /^https:\/\//.test(API_URL || "")
   || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?\//.test(API_URL || ""); }
-function temAuth() { return !!(sessao && sessao.token) || !!deviceKey; }
+function temAuth() { return modoAberto || !!(sessao && sessao.token) || !!deviceKey; }
 function papelAtual() { return sessao ? sessao.papel : (deviceKey ? "operador" : null); }
 
 function lerSessao() {
@@ -5644,14 +5645,14 @@ function configPayload() {
 function gravar(action, payload, sucesso, opcoes) {
   opcoes = opcoes || {};
   if (!apiConfigurada()) { toast("Configuração pendente: a URL da API ainda não foi colada. Nada foi salvo no servidor."); return Promise.resolve(null); }
-  if (!sessao && !deviceKey) { toast("Entre com o PIN para salvar."); exigirLoginSePreciso(true); return Promise.resolve(null); }
+  if (!modoAberto && !sessao && !deviceKey) { toast("Entre com o PIN para salvar."); exigirLoginSePreciso(true); return Promise.resolve(null); }
   return api(action, payload).then(function (resp) {
     dirtySecretaria = false;
     if (sucesso) toast(sucesso);
     if (opcoes.semSync) return resp;
     return sincronizarBanco(false).then(function () { return resp; });
   }).catch(function (e) {
-    if (erroEhAuth(e) && sessao) { limparSessao(); exigirLoginSePreciso(true); }
+    if (erroEhAuth(e) && sessao && !modoAberto) { limparSessao(); exigirLoginSePreciso(true); }
     toast("Não salvou no servidor: " + e.message + " A edição continua nesta tela; tente salvar de novo.");
     return null;
   });
@@ -6186,7 +6187,14 @@ function projetarLetraOnline(m) {
 /* ---------- overlays: configuração, escolha de módulo, setup, login ---------- */
 function mostrarBannerConfig() {
   var b = $("banner-config");
-  if (b) b.hidden = apiConfigurada();
+  if (!b) return;
+  if (modoAberto && moduloAtual !== "telao") {
+    b.innerHTML = "<b>Modo demonstração sem PIN:</b> qualquer pessoa com o link entra e edita. "
+      + "Bloquear depois apagando MODO_ABERTO nas propriedades do script.";
+    b.hidden = false;
+    return;
+  }
+  b.hidden = apiConfigurada();
 }
 function overlay(html) {
   var o = $("overlay-acesso");
@@ -6290,6 +6298,7 @@ function mostrarBloqueioParoquia(conflito) {
 }
 function exigirLoginSePreciso(forcar) {
   if (!moduloAtual || moduloAtual === "telao") return false;
+  if (modoAberto && moduloAtual !== "admin") return false;
   if (moduloAtual === "operador") {
     var conflito = conflitoInstalacao();
     if (conflito) { mostrarBloqueioParoquia(conflito); return true; }
@@ -6491,6 +6500,12 @@ function iniciarApp() {
     return;
   }
   api("setupStatus", {}, { semAuth: true }).then(function (resp) {
+    if (resp && resp.aberto === true) {
+      modoAberto = true;
+      mostrarBannerConfig();
+      depoisDoAcesso();
+      return;
+    }
     if (resp && resp.configurado === false) { mostrarSetup(); return; }
     depoisDoAcesso();
   }).catch(function () {

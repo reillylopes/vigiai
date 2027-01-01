@@ -147,6 +147,8 @@ function erro_(code, message) { return { ok: false, code: code, message: message
 function falha_(code, message) { var e = new Error(message); e.code = code; throw e; }
 
 function despachar_(action, payload, req) {
+  req = req || {};
+  req.__action = action;
   try {
     switch (action) {
       case 'ping': return { ok: true, app: 'vigiai-api', version: VERSAO };
@@ -409,6 +411,7 @@ function acaoSetupStatus_(payload) {
   // bdIdDefinido=false significa que o fallback (produção) está em uso:
   // confira antes de testar, para não gravar na base real sem querer.
   return { ok: true, paroquia: slug, configurado: configurado_(slug),
+           aberto: modoAberto_(),
            existe: !!(registro && !registro.virtual),
            ativo: registro ? registro.ativo : false,
            bdIdDefinido: !!props_().getProperty('BD_ID') };
@@ -745,9 +748,39 @@ function acaoLogout_(req) {
   return { ok: true };
 }
 
+/* ============================ modo aberto (temporário) ============================ */
+/**
+ * MODO_ABERTO=1 nas Script Properties: demonstração SEM PIN (decisão do
+ * dono em 2027-01-01, para apresentar o projeto ao vivo antes de bloquear).
+ * Ligado: leitura, gravações da Secretaria e comandos do controle entram
+ * sem token/deviceKey, como sessão sintética da paróquia do payload
+ * (padrão: cordemaria). Continuam exigindo autenticação/código, mesmo
+ * aberto: setup, cadastrarParoquia, ações só de admin (saveConfig,
+ * saveParoquia, saveEstruturaMissa) e apagar do acervo global
+ * (deleteMusica, deleteOracaoBanco). RISCO: quem tiver o link lê e edita
+ * o conteúdo da paróquia. Desligar = apagar a propriedade MODO_ABERTO
+ * (ou pôr 0): volta o PIN obrigatório na hora, sem novo deploy.
+ */
+var ACOES_SENSIVEIS = ['saveConfig', 'saveParoquia', 'saveEstruturaMissa',
+                       'deleteMusica', 'deleteOracaoBanco'];
+function modoAberto_() {
+  var v = props_().getProperty('MODO_ABERTO');
+  return v === '1' || v === 'true' || v === 'SIM' || v === 'sim';
+}
+function sessaoAberta_(req, papel) {
+  if (!modoAberto_()) return null;
+  if (ACOES_SENSIVEIS.indexOf(req && req.__action) >= 0) return null;
+  var bruto = (req && (req.paroquiaId ||
+    (req.payload && (req.payload.paroquiaId || req.payload.paroquia)))) || '';
+  var slug = SLUG_PADRAO;
+  try { if (bruto) slug = validarSlug_(bruto); } catch (e) { slug = SLUG_PADRAO; }
+  return { papel: papel, paroquia: slug, aberto: true };
+}
+
 /** Leitura (getData): token de qualquer papel OU deviceKey — da paróquia. */
 function exigirLeitura_(req) {
-  var sessao = sessaoDoToken_(req.token) || sessaoDaDeviceKey_(req.deviceKey);
+  var sessao = sessaoDoToken_(req.token) || sessaoDaDeviceKey_(req.deviceKey) ||
+               sessaoAberta_(req, 'secretaria');
   if (!sessao) falha_('NAO_AUTENTICADO', 'Faça login para continuar.');
   return sessao;
 }
@@ -760,6 +793,9 @@ function exigirLeitura_(req) {
  */
 function exigirPapel_(req, papeis) {
   var sessao = sessaoDoToken_(req.token);
+  if (!sessao && papeis.indexOf('secretaria') >= 0) {
+    sessao = sessaoAberta_(req, 'secretaria');
+  }
   if (!sessao) falha_('NAO_AUTENTICADO', 'Faça login para continuar.');
   if (papeis.indexOf(sessao.papel) < 0) {
     falha_('SEM_PERMISSAO', 'Seu papel (' + sessao.papel + ') não pode fazer isso.');
@@ -781,6 +817,8 @@ function exigirOperador_(req, aceitarControle) {
   var device = sessaoDaDeviceKey_(req.deviceKey);
   if (device) return device;
   if (sessao) falha_('SEM_PERMISSAO', 'Seu papel (' + sessao.papel + ') não pode fazer isso.');
+  var aberta = sessaoAberta_(req, 'operador');
+  if (aberta) return aberta;
   falha_('NAO_AUTENTICADO', 'Faça login para continuar.');
 }
 
@@ -1559,7 +1597,7 @@ function acaoObterEstado_(payload, req) {
 }
 
 function acaoEnviarComando_(payload, req) {
-  var sessao = sessaoDoToken_(req.token);
+  var sessao = sessaoDoToken_(req.token) || sessaoAberta_(req, 'controle');
   if (!sessao) falha_('NAO_AUTENTICADO', 'Faça login para continuar.');
   if (sessao.papel !== 'controle') {
     falha_('SEM_PERMISSAO', 'Só o controle envia comandos.');
