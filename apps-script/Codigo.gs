@@ -1532,11 +1532,31 @@ function acaoSaveCapa_(payload, req) {
     falha_('VALIDACAO', 'O arquivo não é um ' + (mime === 'image/jpeg' ? 'JPEG' : 'PNG') + ' válido.');
   }
 
-  var pastas = DriveApp.getFoldersByName(PASTA_CAPAS);
-  var pasta = pastas.hasNext() ? pastas.next() : DriveApp.createFolder(PASTA_CAPAS);
-  var ext = mime === 'image/png' ? 'png' : 'jpg';
-  var nome = 'capa-' + slug + '-' + new Date().toISOString().replace(/[:.]/g, '-') + '.' + ext;
-  var arquivo = pasta.createFile(Utilities.newBlob(bytes, mime, nome));
+  // DriveApp (serviço básico) exige o escopo auth/drive no manifesto:
+  // com drive.file, getFoldersByName/createFolder lançam exceção de
+  // permissão e o saveCapa morria em ERRO_INTERNO (bug real 2027-01-01).
+  // A pasta é localizada pelo ID guardado (CAPAS_FOLDER_ID) para nunca
+  // duplicar; sem ID válido, procura pelo nome e só então cria.
+  var arquivo;
+  try {
+    var pasta = null;
+    var pastaId = props_().getProperty('CAPAS_FOLDER_ID');
+    if (pastaId) {
+      try { pasta = DriveApp.getFolderById(pastaId); } catch (ePasta) { pasta = null; }
+      if (pasta && pasta.isTrashed()) pasta = null;
+    }
+    if (!pasta) {
+      var pastas = DriveApp.getFoldersByName(PASTA_CAPAS);
+      pasta = pastas.hasNext() ? pastas.next() : DriveApp.createFolder(PASTA_CAPAS);
+      props_().setProperty('CAPAS_FOLDER_ID', pasta.getId());
+    }
+    var ext = mime === 'image/png' ? 'png' : 'jpg';
+    var nome = 'capa-' + slug + '-' + new Date().toISOString().replace(/[:.]/g, '-') + '.' + ext;
+    arquivo = pasta.createFile(Utilities.newBlob(bytes, mime, nome));
+  } catch (eDrive) {
+    falha_('CAPA_DRIVE', 'Não foi possível gravar a capa no Drive. ' +
+      'Confira a autorização do Drive na implantação da Vigiai API e salve de novo.');
+  }
   // Nunca deixar público: nenhum setSharing é chamado; o arquivo nasce
   // privado na conta que implanta e só sai daqui como dataUrl autenticado.
 

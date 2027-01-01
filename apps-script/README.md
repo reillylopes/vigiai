@@ -21,7 +21,7 @@ Arquivos: `Codigo.gs` (tudo), `appsscript.json` (manifesto), `testes/teste-local
    "Mostrar arquivo de manifesto appsscript.json no editor". Cole o conteúdo de
    `Codigo.gs` no arquivo de código e o de `appsscript.json` no manifesto
    (webapp `USER_DEPLOYING` + `ANYONE_ANONYMOUS`, fuso America/Sao_Paulo,
-   escopos só Sheets + Drive-file). A URL pública é por desenho — quem protege
+   escopos só Sheets + Drive). A URL pública é por desenho — quem protege
    é o PIN validado no servidor, não o acesso da implantação.
 3. **Script Properties** (Configurações do projeto → Propriedades do script):
    - `BD_ID` = id da planilha. **Primeiro teste: use o backup**
@@ -98,8 +98,12 @@ Arquivos: `Codigo.gs` (tudo), `appsscript.json` (manifesto), `testes/teste-local
   e `revisado` por leitura (aguardando revisão da Secretaria) é coluna de verdade,
   filtrável na planilha. O modelo segue só com o que já tinha.
 - **Capa no Drive, nunca pública**: pasta `Vigiai Capas` (criada se não existir;
-  com o escopo `drive.file` o script só enxerga arquivos que ele mesmo criou —
-  se a pasta for criada à mão, ele cria outra com o mesmo nome, sem problema).
+  o ID fica em `CAPAS_FOLDER_ID` nas Script Properties para nunca duplicar).
+  O escopo precisa ser `auth/drive`: o serviço básico `DriveApp` não funciona
+  com `drive.file` (`getFoldersByName`/`createFolder` lançam exceção de
+  permissão — foi o bug do "Erro interno" ao salvar capa em 2027-01-01).
+  Ao trocar o escopo no manifesto, o Google pede **reautorização** na próxima
+  implantação/execução pelo dono.
   Nenhum `setSharing` é chamado. O front recebe a capa como `dataUrl` no
   `getData` autenticado quando o arquivo tem até ~800 KB; acima disso recebe só
   a `url` do Drive (que, por ser privada, não abre sem login — por isso o front
