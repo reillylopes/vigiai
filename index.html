@@ -1584,6 +1584,13 @@ body[data-tela="secretaria"] .simbar{bottom:calc(62px + max(env(safe-area-inset-
 .capa-card .selos{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 2px}
 .capa-card .acoes{display:flex;gap:7px;flex-wrap:wrap;padding:0 14px 14px}
 .capa-card .acoes .btn{flex:1;justify-content:center;padding:9px 8px;font-size:12.5px;white-space:nowrap}
+.capa-sugestao{padding:18px;margin-top:16px;border:1.5px solid #ffb300;background:#fffaf0}
+.capa-sugestao h3{font-size:20px;color:#004e7a}
+.capa-sugestao .sub{color:#5b6b78;font-size:13.5px;line-height:1.6;margin:4px 0 14px}
+.capa-sugestao-grid{display:grid;grid-template-columns:minmax(220px,420px) 1fr;gap:16px;align-items:center}
+.capa-sugestao img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;background:#004e7a;display:block}
+.capa-sugestao .acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+@media(max-width:900px){.capa-sugestao-grid{grid-template-columns:1fr}}
 .capa-honest{margin-top:16px;padding:14px 16px;border-radius:12px;background:#eef6fa;border:1px solid #bfd9e8;
   color:#41586a;font-size:13px;line-height:1.65}
 .capa-honest b{color:#004e7a}
@@ -2195,7 +2202,7 @@ body[data-tela="operador"] .simbar{
 
         <div class="panel capa-galeria" aria-label="Capas salvas">
           <h3>Capas salvas</h3>
-          <p class="sub">Aqui fica a capa da semana salva no servidor. Para trocar, monte uma nova no criador acima e salve como imagem da semana.</p>
+          <p class="sub">Todas as capas já salvas ficam guardadas no Drive, com a referência do Evangelho e a data — quando o mesmo Evangelho voltar, o sistema lembra e sugere reusar. Toque em <b>Usar como capa</b> para reaplicar sem gerar imagem nova.</p>
           <div class="capa-grid" id="capa-galeria"></div>
           <div class="capa-honest">Salvar grava a capa no servidor (JPEG reduzido) como imagem da semana, para todas as missas do fim de semana. O Painel Operador recebe a capa nova na sincronização, antes da missa. A imagem criada com IA só vira capa da semana quando a secretaria salva.</div>
         </div>
@@ -2278,6 +2285,8 @@ body[data-tela="operador"] .simbar{
             <div class="slides-grid" id="lei-slides"></div>
           </div>
         </div>
+
+        <div class="panel capa-sugestao" id="capa-sugestao" aria-label="Capa já existente para este Evangelho" hidden></div>
 
         <div class="panel capa-tema" id="capa-tema" aria-label="Gerar capa do tema do Evangelho">
           <span class="eyebrow">Capa pronta a partir do Evangelho</span>
@@ -3990,6 +3999,7 @@ function evangelistaDaReferencia(ref){
   return{Mt:"Mateus",Mc:"Marcos",Lc:"Lucas",Jo:"João"}[m[1].charAt(0).toUpperCase()+m[1].charAt(1).toLowerCase()]||"";
 }
 function atualizarCapaTema(){
+  atualizarSugestaoCapa();
   var ev=leituraPorId("evangelho");
   var pronta=leituraPronta(ev);
   var btn=$("btn-gerar-capa-tema"),status=$("capa-tema-status"),desc=$("capa-tema-descricao");
@@ -4292,6 +4302,100 @@ var capaAtual=null;
 var capaAtualPng=null,capaAtualThumb=null;
 var capaEditor=estadoCapa({titulo:"",referencia:"",linha:nomeParoquiaAtual});
 var capaImgCache={},capaPreviewToken=0;
+var capaSugestaoDispensada="";
+/* Memória de capa por Evangelho: a referência normalizada casa grafias
+   diferentes da mesma passagem ("Mt 2,1-12" = "Evangelho segundo Mateus
+   · Mt 2, 1-12" = "Mateus 2.1-12"). Mesmo algoritmo do servidor. */
+function normalizarReferenciaCapa(ref){
+  var s=String(ref||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  var livros={mateus:"mt",marcos:"mc",lucas:"lc",joao:"jo",mt:"mt",mc:"mc",lc:"lc",jo:"jo"};
+  var m=s.match(/\b(mateus|marcos|lucas|joao|mt|mc|lc|jo)\b[^0-9]{0,24}?(\d{1,3})\s*[.,:;]\s*(\d{1,3})\s*(?:[-\u2013\u2014a]\s*(\d{1,3}))?/);
+  if(m)return livros[m[1]]+" "+(+m[2])+","+(+m[3])+(m[4]?"-"+(+m[4]):"");
+  return s.replace(/evangelho|segundo|\bsao\b/g," ").replace(/[^a-z0-9]+/g," ").trim().replace(/\s+/g," ");
+}
+function dataCapaTexto(iso){
+  var d=iso?new Date(iso):null;
+  if(!d||isNaN(d))return"";
+  return String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0")+"/"+d.getFullYear();
+}
+function itemCapaServidor(c,srcAtual){
+  return{id:c.id,fileId:c.fileId||"",servidor:true,exemplo:false,atual:!!c.atual,
+    salvoEmISO:c.salvoEm||"",
+    salvoEm:c.salvoEm?("Salva em "+dataCapaTexto(c.salvoEm)):"Salva no servidor",
+    referenciaNorm:c.referenciaNorm||normalizarReferenciaCapa(c.referencia),
+    thumb:c.atual?(srcAtual||null):null,
+    estado:estadoCapa({titulo:c.titulo||"",referencia:c.referencia||"",
+      linha:c.celebracao||nomeParoquiaAtual})};
+}
+function capaDoEvangelho(refEvangelho){
+  var norm=normalizarReferenciaCapa(refEvangelho);
+  if(!norm)return null;
+  var achadas=capaGaleria.filter(function(i){
+    return i.servidor&&!i.atual&&
+      (i.referenciaNorm||normalizarReferenciaCapa(i.estado.referencia))===norm;});
+  return achadas.length?achadas[0]:null;
+}
+function buscarImagemCapa(item){
+  if(item.thumb)return Promise.resolve(item.thumb);
+  if(!item.servidor||!apiConfigurada())return Promise.resolve(null);
+  return api("capaImagem",{id:item.id,fileId:item.fileId}).then(function(resp){
+    if(resp&&resp.dataUrl){item.thumb=resp.dataUrl;return resp.dataUrl;}
+    return null;
+  }).catch(function(){return null;});
+}
+function atualizarSugestaoCapa(){
+  var box=$("capa-sugestao");if(!box)return;
+  var ev=leituraPorId("evangelho");
+  var item=ev?capaDoEvangelho(ev.referencia):null;
+  if(!item||capaSugestaoDispensada===normalizarReferenciaCapa(ev.referencia)){
+    box.hidden=true;box.innerHTML="";return;
+  }
+  box.hidden=false;
+  box.innerHTML='<span class="eyebrow">Memória de capas</span>'
+    +"<h3>Já existe capa para este Evangelho</h3>"
+    +'<p class="sub">A capa de <b>'+esc(item.estado.referencia||ev.referencia)+"</b>"
+    +(item.salvoEmISO?" foi salva em <b>"+dataCapaTexto(item.salvoEmISO)+"</b>":" já está salva")
+    +" e continua guardada no Drive. Quer usar a mesma capa nesta semana, sem gerar imagem nova?</p>"
+    +'<div class="capa-sugestao-grid">'
+    +'<img id="capa-sugestao-img" src="'+(item.thumb||"")+'" alt="Prévia da capa já salva para este Evangelho">'
+    +"<div><b>"+esc(item.estado.titulo.replace(/\n/g," ")||"Capa salva")+"</b>"
+    +'<p class="sub">'+esc(item.estado.referencia||"Sem referência")+" · "+esc(item.salvoEm)+"</p>"
+    +'<div class="acoes"><button class="btn btn-green" onclick="usarCapaSugerida()">Usar esta capa</button>'
+    +'<button class="btn" onclick="criarNovaCapa()">Criar nova</button></div></div></div>';
+  if(!item.thumb)buscarImagemCapa(item).then(function(src){
+    var img=$("capa-sugestao-img");if(img&&src)img.src=src;});
+}
+function usarCapaSugerida(){
+  var ev=leituraPorId("evangelho");
+  var item=ev?capaDoEvangelho(ev.referencia):null;
+  if(item)usarCapaServidor(item);
+}
+function criarNovaCapa(){
+  var ev=leituraPorId("evangelho");
+  capaSugestaoDispensada=ev?normalizarReferenciaCapa(ev.referencia):"";
+  atualizarSugestaoCapa();
+  irParaCapaTema();
+}
+function usarCapaServidor(item){
+  if(!apiConfigurada()){toast("Configuração pendente: a URL da API ainda não foi colada.");return;}
+  toast("Aplicando a capa já salva…");
+  api("usarCapa",{id:item.id,fileId:item.fileId}).then(function(resp){
+    var capa=resp&&resp.capa;
+    var src=(capa&&(capa.dataUrl||capa.url))||item.thumb;
+    if(resp&&Array.isArray(resp.capas)&&resp.capas.length){
+      capaGaleria=resp.capas.map(function(c){return itemCapaServidor(c,src);});
+      capaAtual=capaGaleria.filter(function(i){return i.atual;})[0]||item;
+    }else{
+      capaGaleria.forEach(function(i){i.atual=(i.id===item.id);});
+      item.atual=true;capaAtual=item;
+    }
+    capaAtualPng=src;capaAtualThumb=src;
+    if(capaAtual&&!capaAtual.thumb)capaAtual.thumb=src;
+    aplicarCapaAtual(capaAtual,src,src);
+    atualizarCapaAtualUI();atualizarSugestaoCapa();
+    toast("Capa reaplicada como imagem da semana — sem gerar imagem nova.");
+  }).catch(function(e){toast("Não foi possível usar a capa salva: "+e.message);});
+}
 
 function carregarImgCapa(src){
   if(!src)return Promise.resolve(null);
@@ -4520,7 +4624,7 @@ function renderGaleriaCapa(){
   box.innerHTML=capaGaleria.map(function(item){
     var atual=capaAtual&&item.id===capaAtual.id;
     return '<article class="capa-card'+(atual?" atual":"")+'">'
-      +'<img src="'+(item.thumb||"")+'" alt="Miniatura da capa: '+esc(item.estado.titulo.replace(/\n/g," "))+'">'
+      +'<img data-capa-thumb="'+esc(item.id)+'" src="'+(item.thumb||"")+'" alt="Miniatura da capa: '+esc(item.estado.titulo.replace(/\n/g," "))+'">'
       +'<div class="corpo"><b>'+esc(item.estado.titulo.replace(/\n/g," "))+"</b>"
       +"<small>"+esc(item.estado.referencia||"Sem referência")+"</small>"
       +"<small>"+esc(item.salvoEm)+"</small>"
@@ -4532,9 +4636,16 @@ function renderGaleriaCapa(){
       +'<div class="acoes">'
       +(atual?"":'<button class="btn btn-blue" onclick="usarCapaGaleriaUI(\''+item.id+'\')">Usar como capa</button>')
       +'<button class="btn" onclick="editarCapaGaleria(\''+item.id+'\')">Editar a partir dela</button>'
-      +'<button class="btn" onclick="baixarCapaGaleria(\''+item.id+'\')">⬇ PNG</button>'
+      +'<button class="btn" onclick="baixarCapaGaleria(\''+item.id+'\')">⬇ Baixar</button>'
       +"</div></article>";
   }).join("");
+  capaGaleria.forEach(function(item){
+    if(item.servidor&&!item.thumb)buscarImagemCapa(item).then(function(src){
+      if(!src)return;
+      var img=box.querySelector('[data-capa-thumb="'+item.id+'"]');
+      if(img)img.src=src;
+    });
+  });
 }
 function itemCapa(id){return capaGaleria.filter(function(i){return i.id===id})[0]}
 function salvarCapaSemana(){
@@ -4573,6 +4684,13 @@ function baixarCapaAtual(){
 }
 function baixarCapaGaleria(id){
   var item=itemCapa(id);if(!item)return;
+  if(item.servidor&&!(capaAtual&&item.id===capaAtual.id&&capaAtualPng)){
+    buscarImagemCapa(item).then(function(src){
+      if(src)baixarArquivoCapa(src,"capa-da-semana.jpg");
+      else toast("Não foi possível baixar esta capa agora. Confira a internet e tente de novo.");
+    });
+    return;
+  }
   if(capaAtual&&item.id===capaAtual.id&&capaAtualPng){baixarArquivoCapa(capaAtualPng,"capa-da-semana.jpg");return}
   gerarCapa(item.estado,1920,"png").then(function(url){
     baixarArquivoCapa(url,"capa-da-semana.png");
@@ -4596,6 +4714,17 @@ function usarCapaGaleria(id){
 }
 function editarCapaGaleria(id){
   var item=itemCapa(id);if(!item)return;
+  if(item.servidor&&!item.estado.imgSrc){
+    buscarImagemCapa(item).then(function(src){
+      capaEditor=clonarCapa(item.estado);
+      if(src){capaEditor.imgSrc=src;capaEditor.imgNome="capa salva no Drive";
+        capaEditor.imgOrigem="upload";}
+      mudarSec("capa");sincronizarControlesCapa();desenharPreviewCapa();
+      window.scrollTo({top:0,behavior:"smooth"});
+      toast("Editando a partir da capa salva. Ajuste e salve como imagem da semana.");
+    });
+    return;
+  }
   capaEditor=clonarCapa(item.estado);
   if(item.estado.iaDescricao){
     $("capa-ia-descricao").value=item.estado.iaDescricao;
@@ -5436,18 +5565,26 @@ function aplicarDados(bruto, opcoes) {
     if (celebracaoAtual.nome) liturgiaAtual = celebracaoAtual;
   }
 
-  /* Capa da semana */
+  /* Capa da semana + histórico (memória por Evangelho) */
   var capa = dados.capa || null;
-  if (capa && (capa.titulo || capa.referencia || capa.dataUrl || capa.url)) {
-    var src = capa.dataUrl || capa.url || null;
-    var item = { id: "capa-servidor", exemplo: false,
-      salvoEm: capa.dataUrlRemovidaDoCache ? "Capa da semana (imagem não guardada no cache offline)"
-                                           : "Capa da semana",
-      estado: estadoCapa({ titulo: capa.titulo || "", referencia: capa.referencia || "",
-                           linha: celebracaoAtual && celebracaoAtual.nome
-                             ? celebracaoAtual.nome : nomeParoquiaAtual }) };
+  var srcCapa = capa ? (capa.dataUrl || capa.url || null) : null;
+  if (Array.isArray(dados.capas) && dados.capas.length) {
+    capaGaleria = dados.capas.map(function (c) { return itemCapaServidor(c, srcCapa); });
+    capaAtual = capaGaleria.filter(function (i) { return i.atual; })[0] || null;
+    capaAtualPng = srcCapa; capaAtualThumb = srcCapa;
+    if (capaAtual && !capaEditor.titulo && !capaEditor.referencia) {
+      capaEditor.titulo = capaAtual.estado.titulo;
+      capaEditor.referencia = capaAtual.estado.referencia;
+    }
+  } else if (capa && (capa.titulo || capa.referencia || capa.dataUrl || capa.url)) {
+    /* servidor antigo, sem histórico: capa atual entra como item único */
+    var item = itemCapaServidor({ id: "capa-servidor", fileId: capa.fileId || "",
+      titulo: capa.titulo || "", referencia: capa.referencia || "",
+      salvoEm: capa.atualizadoEm || "", atual: true }, srcCapa);
+    if (capa.dataUrlRemovidaDoCache)
+      item.salvoEm = "Capa da semana (imagem não guardada no cache offline)";
     capaAtual = item;
-    capaAtualPng = src; capaAtualThumb = src;
+    capaAtualPng = srcCapa; capaAtualThumb = srcCapa;
     capaGaleria = [item];
     if (!capaEditor.titulo && !capaEditor.referencia) {
       capaEditor.titulo = capa.titulo || ""; capaEditor.referencia = capa.referencia || "";
@@ -5887,12 +6024,21 @@ function salvarCapaEstado(estado) {
       return api("saveCapa", {
         imagemBase64: jpeg.split(",")[1] || "",
         mimeType: "image/jpeg",
-        titulo: estado.titulo, referencia: estado.referencia
-      }).then(function () {
-        var item = { id: "capa-servidor", exemplo: false,
-                     salvoEm: "Salva " + agoraTextoCapa(), estado: clonarCapa(estado), thumb: thumb };
-        capaGaleria = [item];
+        titulo: estado.titulo, referencia: estado.referencia,
+        celebracao: estado.linha || ""
+      }).then(function (resp) {
+        var item;
+        if (resp && Array.isArray(resp.capas) && resp.capas.length) {
+          capaGaleria = resp.capas.map(function (c) { return itemCapaServidor(c, jpeg); });
+          item = capaGaleria.filter(function (i) { return i.atual; })[0] || capaGaleria[0];
+          item.thumb = thumb; item.estado = clonarCapa(estado);
+        } else {
+          item = { id: "capa-servidor", exemplo: false,
+                   salvoEm: "Salva " + agoraTextoCapa(), estado: clonarCapa(estado), thumb: thumb };
+          capaGaleria = [item];
+        }
         aplicarCapaAtual(item, jpeg, thumb);
+        atualizarSugestaoCapa();
         atualizarCapaAtualUI();
         dirtySecretaria = false;
         mostrarConfirmCapa("<div><b>Capa salva como imagem da semana</b> — "
@@ -5923,6 +6069,7 @@ function usarCapaGaleriaUI(id) {
   var item = itemCapa(id);
   if (!item) return;
   if (capaAtual && item.id === capaAtual.id) { toast("Esta já é a capa da semana."); return; }
+  if (item.servidor) { usarCapaServidor(item); return; }
   salvarCapaEstado(clonarCapa(item.estado));
 }
 

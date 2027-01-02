@@ -74,7 +74,8 @@ var ABA = {
   modelos: 'Modelos_Missa',
   playlists: 'Playlists',
   recados: 'Recados',
-  leituras: 'Leituras_Semana'
+  leituras: 'Leituras_Semana',
+  capas: 'Capas_Historico'
 };
 
 // Cabeçalhos do schema limpo. Colunas que faltarem numa aba existente são
@@ -97,6 +98,12 @@ CABECALHOS[ABA.modelos] = ['ID', 'Nome_Celebracao', 'Tipo_Modelo', 'Imagem_Evang
 CABECALHOS[ABA.playlists] = ['ID', 'Nome_Horario', 'Modelo_Id', 'Imagem_Evangelho_Url', 'Musicas_Ids_JSON', 'Atualizado_Em', 'Atos_Override_JSON', 'Paroquia_Id'];
 CABECALHOS[ABA.recados] = ['ID', 'Titulo', 'Texto', 'Ativo', 'Slides_JSON', 'Atualizado_Em', 'Paroquia_Id'];
 CABECALHOS[ABA.leituras] = ['Tipo', 'Referencia', 'Titulo', 'Refrao', 'Texto', 'Revisado', 'Atualizado_Em', 'Paroquia_Id'];
+// Memória de capas por Evangelho: uma linha por capa salva (arquivo no
+// Drive + metadados pesquisáveis). A capa da semana continua morando nas
+// chaves capa* da config; o histórico é o que permite reconhecer, um ano
+// depois, que já existe capa para o mesmo Evangelho e sugerir reusar.
+CABECALHOS[ABA.capas] = ['ID', 'File_Id', 'Referencia', 'Referencia_Norm', 'Titulo',
+  'Celebracao', 'Salvo_Em', 'Mime', 'Tamanho', 'Paroquia_Id'];
 
 var TIPOS_LEITURA = ['primeira', 'salmo', 'segunda', 'aclamacao', 'evangelho'];
 var TIPOS_ESTRUTURA = ['musica', 'oracao', 'aviso', 'preto'];
@@ -175,6 +182,8 @@ function despachar_(action, payload, req) {
       case 'deletePlaylist': return comLock_(function () { return acaoDelete_(ABA.playlists, payload, req, ['secretaria', 'admin'], true); });
       case 'saveLeiturasSemana': return comLock_(function () { return acaoSaveLeituras_(payload, req); });
       case 'saveCapa': return comLock_(function () { return acaoSaveCapa_(payload, req); });
+      case 'usarCapa': return comLock_(function () { return acaoUsarCapa_(payload, req); });
+      case 'capaImagem': return acaoCapaImagem_(payload, req);
       case 'saveConfig': return comLock_(function () { return acaoSaveConfig_(payload, req); });
       case 'saveParoquia': return comLock_(function () { return acaoSaveParoquia_(payload, req); });
       case 'saveEstruturaMissa': return comLock_(function () { return acaoSaveEstrutura_(payload, req); });
@@ -1177,6 +1186,7 @@ function acaoGetData_(payload, req) {
     // Leveza: sem base64 aqui. Só a url da capa atual, se houver arquivo.
     imagensDrive: capa.url ? [{ url: capa.url }] : [],
     capa: capa,
+    capas: listarCapas_(slug, configBruta),
     leiturasSemana: leituras,
     celebracao: leituras.celebracao
   };
@@ -1216,12 +1226,14 @@ function lerLeituras_(configBruta, slug) {
 
 function montarCapa_(configBruta) {
   var capa = {
-    url: '', dataUrl: '',
+    url: '', dataUrl: '', fileId: '',
     titulo: texto_(configBruta.capaTitulo || ''),
     referencia: texto_(configBruta.capaReferencia || ''),
+    referenciaNorm: normalizarReferencia_(configBruta.capaReferencia || ''),
     atualizadoEm: texto_(configBruta.capaAtualizadoEm || '')
   };
   var fileId = texto_(configBruta.capaFileId || '');
+  capa.fileId = fileId;
   if (!fileId) return capa;
   capa.url = 'https://drive.google.com/file/d/' + fileId + '/view';
   var tamanho = Number(configBruta.capaTamanho || 0);
@@ -1560,19 +1572,153 @@ function acaoSaveCapa_(payload, req) {
   // Nunca deixar público: nenhum setSharing é chamado; o arquivo nasce
   // privado na conta que implanta e só sai daqui como dataUrl autenticado.
 
-  var anterior = texto_(lerConfig_(slug).capaFileId || '');
+  var titulo = texto_(payload.titulo || '', 300);
+  var referencia = texto_(payload.referencia || '', 300);
+  var celebracao = texto_(payload.celebracao || '', 300);
+  var salvoEm = agoraISO_();
   gravarConfigChaves_({
     capaFileId: arquivo.getId(),
     capaMime: mime,
     capaTamanho: String(bytes.length),
-    capaTitulo: texto_(payload.titulo || '', 300),
-    capaReferencia: texto_(payload.referencia || '', 300),
+    capaTitulo: titulo,
+    capaReferencia: referencia,
+    capaAtualizadoEm: salvoEm
+  }, null, slug);
+  // Memória por Evangelho: registra no histórico e NUNCA manda a capa
+  // anterior para a lixeira — é ela que será sugerida quando o mesmo
+  // Evangelho voltar (ex.: Epifania do ano seguinte).
+  registrarCapaHistorico_(slug, {
+    fileId: arquivo.getId(), referencia: referencia, titulo: titulo,
+    celebracao: celebracao, salvoEm: salvoEm, mime: mime,
+    tamanho: bytes.length
+  });
+  var config = lerConfig_(slug);
+  return { ok: true, capa: montarCapa_(config), capas: listarCapas_(slug, config) };
+}
+
+/**
+ * Referência do Evangelho normalizada para casar a mesma passagem em
+ * grafias diferentes: 'Mt 2,1-12', 'Mt 2, 1-12', 'Evangelho segundo
+ * Mateus · Mt 2, 1-12', 'Mateus 2.1-12' e 'MT 2:1–12' viram 'mt 2,1-12'.
+ * Sem padrão de livro/capítulo/versículo, devolve o texto limpo (sem
+ * acento/caixa/pontuação) — ainda casa grafias iguais.
+ */
+function normalizarReferencia_(ref) {
+  var s = texto_(ref || '').toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  var livros = { mateus: 'mt', marcos: 'mc', lucas: 'lc', joao: 'jo',
+                 mt: 'mt', mc: 'mc', lc: 'lc', jo: 'jo' };
+  var m = s.match(/\b(mateus|marcos|lucas|joao|mt|mc|lc|jo)\b[^0-9]{0,24}?(\d{1,3})\s*[.,:;]\s*(\d{1,3})\s*(?:[-\u2013\u2014a]\s*(\d{1,3}))?/);
+  if (m) {
+    return livros[m[1]] + ' ' + Number(m[2]) + ',' + Number(m[3]) +
+      (m[4] ? '-' + Number(m[4]) : '');
+  }
+  return s.replace(/evangelho|segundo|\bsao\b/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
+}
+
+function registrarCapaHistorico_(slug, dados) {
+  upsertPorId_(ABA.capas, {
+    ID: novoId_('CAPA'),
+    File_Id: dados.fileId,
+    Referencia: dados.referencia || '',
+    Referencia_Norm: normalizarReferencia_(dados.referencia || ''),
+    Titulo: dados.titulo || '',
+    Celebracao: dados.celebracao || '',
+    Salvo_Em: dados.salvoEm || agoraISO_(),
+    Mime: dados.mime || 'image/jpeg',
+    Tamanho: String(dados.tamanho || '')
+  }, slug);
+}
+
+/**
+ * Histórico de capas da paróquia (metadados, sem base64), mais nova
+ * primeiro. Migração suave: capa salva antes do histórico (só nas chaves
+ * capa* da config, ex.: a da Epifania Mt 2,1-12) entra sintetizada na
+ * leitura, sem escrever nada — continua válida e já pode ser sugerida.
+ */
+function listarCapas_(slug, configBruta) {
+  var atualId = texto_(configBruta.capaFileId || '');
+  var capas = lerAba_(ABA.capas, false).linhas
+    .filter(function (l) { return paroquiaDaLinha_(l) === slug && texto_(l.File_Id || ''); })
+    .map(function (l) {
+      return {
+        id: String(l.ID), fileId: texto_(l.File_Id),
+        referencia: texto_(l.Referencia),
+        referenciaNorm: texto_(l.Referencia_Norm) || normalizarReferencia_(l.Referencia),
+        titulo: texto_(l.Titulo), celebracao: texto_(l.Celebracao),
+        salvoEm: texto_(l.Salvo_Em), mime: texto_(l.Mime),
+        tamanho: Number(l.Tamanho || 0),
+        atual: texto_(l.File_Id) === atualId
+      };
+    });
+  if (atualId && !capas.some(function (c) { return c.fileId === atualId; })) {
+    capas.push({
+      id: 'capa-atual-' + atualId, fileId: atualId,
+      referencia: texto_(configBruta.capaReferencia || ''),
+      referenciaNorm: normalizarReferencia_(configBruta.capaReferencia || ''),
+      titulo: texto_(configBruta.capaTitulo || ''), celebracao: '',
+      salvoEm: texto_(configBruta.capaAtualizadoEm || ''),
+      mime: texto_(configBruta.capaMime || 'image/jpeg'),
+      tamanho: Number(configBruta.capaTamanho || 0), atual: true
+    });
+  }
+  capas.sort(function (a, b) { return String(b.salvoEm).localeCompare(String(a.salvoEm)); });
+  return capas;
+}
+
+function acharCapaHistorico_(slug, configBruta, payload) {
+  var id = texto_(payload.id || '', 120);
+  var fileId = texto_(payload.fileId || '', 200);
+  var capas = listarCapas_(slug, configBruta);
+  for (var i = 0; i < capas.length; i++) {
+    if ((id && capas[i].id === id) || (fileId && capas[i].fileId === fileId)) return capas[i];
+  }
+  return null;
+}
+
+/** Reaplica uma capa do histórico como capa da semana, sem gerar imagem. */
+function acaoUsarCapa_(payload, req) {
+  var sessao = exigirPapel_(req, ['secretaria', 'admin']);
+  conferirParoquiaPayload_(payload, sessao.paroquia);
+  var slug = sessao.paroquia;
+  var config = lerConfig_(slug);
+  var capa = acharCapaHistorico_(slug, config, payload);
+  if (!capa) falha_('NAO_ENCONTRADO', 'Capa não encontrada no histórico desta paróquia.');
+  try {
+    var arquivo = DriveApp.getFileById(capa.fileId);
+    if (arquivo.isTrashed()) throw new Error('na lixeira');
+  } catch (eDrive) {
+    falha_('CAPA_DRIVE', 'O arquivo desta capa não está mais no Drive. Crie uma capa nova.');
+  }
+  gravarConfigChaves_({
+    capaFileId: capa.fileId,
+    capaMime: capa.mime || 'image/jpeg',
+    capaTamanho: String(capa.tamanho || ''),
+    capaTitulo: capa.titulo,
+    capaReferencia: capa.referencia,
     capaAtualizadoEm: agoraISO_()
   }, null, slug);
-  if (anterior && anterior !== arquivo.getId()) {
-    try { DriveApp.getFileById(anterior).setTrashed(true); } catch (e) { /* já sumiu */ }
+  var novaConfig = lerConfig_(slug);
+  return { ok: true, capa: montarCapa_(novaConfig), capas: listarCapas_(slug, novaConfig) };
+}
+
+/** Imagem de uma capa do histórico (prévia da sugestão/galeria). */
+function acaoCapaImagem_(payload, req) {
+  var sessao = exigirLeitura_(req);
+  conferirParoquiaPayload_(payload, sessao.paroquia);
+  var capa = acharCapaHistorico_(sessao.paroquia, lerConfig_(sessao.paroquia), payload);
+  if (!capa) falha_('NAO_ENCONTRADO', 'Capa não encontrada no histórico desta paróquia.');
+  var url = 'https://drive.google.com/file/d/' + capa.fileId + '/view';
+  var dataUrl = '';
+  if (capa.tamanho > 0 && capa.tamanho <= CAPA_DATAURL_MAX_BYTES) {
+    try {
+      var blob = DriveApp.getFileById(capa.fileId).getBlob();
+      dataUrl = 'data:' + (capa.mime || blob.getContentType() || 'image/jpeg') +
+        ';base64,' + Utilities.base64Encode(blob.getBytes());
+    } catch (e) { dataUrl = ''; }
   }
-  return { ok: true, capa: montarCapa_(lerConfig_(slug)) };
+  return { ok: true, id: capa.id, fileId: capa.fileId, url: url, dataUrl: dataUrl };
 }
 
 /* ============================ controle entre aparelhos ============================ */

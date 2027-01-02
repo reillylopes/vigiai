@@ -108,7 +108,16 @@ Arquivos: `Codigo.gs` (tudo), `appsscript.json` (manifesto), `testes/teste-local
   `getData` autenticado quando o arquivo tem até ~800 KB; acima disso recebe só
   a `url` do Drive (que, por ser privada, não abre sem login — por isso o front
   deve comprimir a capa para ≤ 800 KB antes de enviar; o limite de upload é 3 MB).
-  Capa anterior vai para a lixeira do Drive ao trocar.
+  **Memória de capa por Evangelho**: cada capa salva fica na pasta e ganha
+  uma linha na aba `Capas_Historico` (referência do Evangelho normalizada —
+  `Mt 2,1-12` casa com `Evangelho segundo Mateus · Mt 2, 1-12` —, título,
+  celebração, data e `File_Id`). A capa anterior **nunca** vai para a
+  lixeira: quando o mesmo Evangelho voltar (ex.: Epifania do ano seguinte),
+  a Secretaria sugere reusar a capa guardada (`usarCapa` reaplica sem gerar
+  imagem; `capaImagem` devolve a prévia). Capa salva antes do histórico
+  entra sintetizada na leitura a partir das chaves `capa*` da config
+  (migração suave, sem escrita). `getData` traz o histórico só com
+  metadados em `capas`, sem base64.
 - **Token de 12h em Script Properties** (chave = hash do token), não no
   CacheService: o cache do Apps Script limita a expiração a 6h. O token
   carrega **slug + papel** — é ele que amarra a sessão à paróquia; payload
