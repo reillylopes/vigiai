@@ -44,7 +44,7 @@
  * Nenhum PIN, token ou segredo em texto puro neste arquivo nem na planilha.
  */
 
-var VERSAO = '2.1.0';
+var VERSAO = '2.2.0';
 var SLUG_PADRAO = 'cordemaria'; // primeira paróquia (setup original)
 var BD_ID_FALLBACK = '1kxPYsm2-Cb9gGpt-g9Jd-lrHxAcDNbPUsfFPXLpN9Ec'; // BD_VIGIAI (produção)
 
@@ -87,7 +87,9 @@ var CABECALHOS = {};
 CABECALHOS[ABA.paroquias] = ['ID', 'Slug', 'Nome', 'Logo_Url', 'Cor_Primaria', 'Cor_Destaque', 'Rodape', 'Ativo', 'Atualizado_Em'];
 CABECALHOS[ABA.config] = ['Chave', 'Valor', 'Descricao', 'Paroquia_Id'];
 CABECALHOS[ABA.estrutura] = ['ID', 'Grupo', 'Nome', 'Tipo', 'Ordem', 'Ativo_Padrao', 'Atualizado_Em', 'Paroquia_Id'];
-CABECALHOS[ABA.musicas] = ['ID', 'Titulo', 'Interprete', 'Momento', 'Tags', 'Refrao', 'Estrofes_JSON', 'Slides_JSON', 'Atualizado_Em', 'Comeca_Refrao', 'Paroquia_Id'];
+// Link_YouTube/Link_YouTube_Alt (Vigiai Cantor, 2027-01-02) vão AO FIM,
+// depois de Paroquia_Id: garantirColunas_ acrescenta sem deslocar nada.
+CABECALHOS[ABA.musicas] = ['ID', 'Titulo', 'Interprete', 'Momento', 'Tags', 'Refrao', 'Estrofes_JSON', 'Slides_JSON', 'Atualizado_Em', 'Comeca_Refrao', 'Paroquia_Id', 'Link_YouTube', 'Link_YouTube_Alt'];
 CABECALHOS[ABA.oracoesBanco] = ['ID', 'Titulo', 'Slides_JSON', 'Atualizado_Em', 'Paroquia_Id'];
 CABECALHOS[ABA.oracoesSemana] = ['Item_Estrutura_Id', 'Oracao_Id', 'Slides_JSON', 'Atualizado_Em', 'Paroquia_Id'];
 CABECALHOS[ABA.oracoesFixas] = ['ID', 'Titulo', 'Categoria', 'Texto', 'Obrigatoria', 'Slides_JSON'];
@@ -1069,6 +1071,8 @@ function acaoGetData_(payload, req) {
       refrao: texto_(l.Refrao), estrofes: parseJSON_(l.Estrofes_JSON, []),
       slides: parseJSON_(l.Slides_JSON, []),
       comecaRefrao: bool_(l.Comeca_Refrao, false),
+      linkYoutube: texto_(l.Link_YouTube || ''),
+      linkYoutubeAlt: texto_(l.Link_YouTube_Alt || ''),
       // Acervo global: Paroquia_Id é só a origem do cadastro ('' = legado).
       origemParoquiaId: texto_(l.Paroquia_Id || ''),
       atualizadoEm: texto_(l.Atualizado_Em)
@@ -1251,6 +1255,17 @@ function montarCapa_(configBruta) {
 
 /* ============================ gravações de conteúdo ============================ */
 
+/** Link de estudo do Vigiai Cantor: vazio ou URL do YouTube, nada além. */
+function validarLinkYoutube_(valor) {
+  var url = texto_(valor || '', 500).trim();
+  if (!url) return '';
+  if (!/^https:\/\/(www\.|m\.|music\.)?youtube\.com\/(watch\?|shorts\/|live\/|embed\/)\S*$/.test(url) &&
+      !/^https:\/\/youtu\.be\/\S+$/.test(url)) {
+    falha_('VALIDACAO', 'Link do YouTube inválido: cole o endereço completo do vídeo (youtube.com ou youtu.be).');
+  }
+  return url;
+}
+
 function acaoSaveMusica_(payload, req) {
   // Acervo global: secretaria/admin de qualquer paróquia ativa grava;
   // Paroquia_Id guarda só a origem do cadastro (edição não troca a origem).
@@ -1276,6 +1291,8 @@ function acaoSaveMusica_(payload, req) {
   if (payload.momento !== undefined) obj.Momento = texto_(payload.momento, 80);
   if (payload.tags !== undefined) obj.Tags = texto_(payload.tags, 300);
   if (payload.comecaRefrao !== undefined) obj.Comeca_Refrao = payload.comecaRefrao ? 'SIM' : 'NAO';
+  if (payload.linkYoutube !== undefined) obj.Link_YouTube = validarLinkYoutube_(payload.linkYoutube);
+  if (payload.linkYoutubeAlt !== undefined) obj.Link_YouTube_Alt = validarLinkYoutube_(payload.linkYoutubeAlt);
   var jaExiste = lerAba_(ABA.musicas, false).linhas.some(function (l) {
     return String(l.ID) === String(id);
   });

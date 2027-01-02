@@ -2406,6 +2406,10 @@ setTimeout(fechar,4000);})();</script>
                   <option>Santo</option><option>Cordeiro</option><option>Comunhão</option><option>Envio</option>
                 </select></div>
             </div>
+            <div class="form-grid">
+              <div><label class="fl" for="mus-youtube">Link do YouTube — áudio de estudo no Módulo Cantor</label><input type="url" id="mus-youtube" placeholder="https://www.youtube.com/watch?v=..."></div>
+              <div><label class="fl" for="mus-youtube-alt">Link alternativo do YouTube (opcional)</label><input type="url" id="mus-youtube-alt" placeholder="Outra versão, se houver"></div>
+            </div>
             <div><label class="fl" for="mus-letra">Letra — uma linha em branco separa um slide do outro. Clique em um slide para marcar como refrão (dourado).</label>
               <textarea id="mus-letra" rows="9" oninput="previewMusica()"></textarea></div>
             <div id="mus-aviso"></div>
@@ -4201,15 +4205,16 @@ function selecionarMusica(id){
   $("mus-editor-titulo").textContent="Editar música";
   $("mus-titulo").value=m.titulo;$("mus-interprete").value=m.interprete;
   $("mus-momento").value=m.momento;
+  $("mus-youtube").value=m.linkYoutube||"";$("mus-youtube-alt").value=m.linkYoutubeAlt||"";
   $("mus-letra").value=m.slides.map(function(s){return s.texto}).join("\n\n");
   musRef=m.slides.map(function(s){return s.tipo==="refrao"});
-  $("mus-meta").textContent=m.momento+" · "+m.slides.length+" slide(s)";
+  $("mus-meta").textContent=m.momento+" · "+m.slides.length+" slide(s) · "+(m.linkYoutube?"com áudio de estudo":"sem link do YouTube");
   renderAcervo();previewMusica();
 }
 function novaMusica(){
   $("mus-editor-titulo").textContent="Nova música";musicaSel=-1;
   $("mus-titulo").value="";$("mus-interprete").value="";$("mus-momento").value="Entrada";
-  $("mus-letra").value="";
+  $("mus-letra").value="";$("mus-youtube").value="";$("mus-youtube-alt").value="";
   musRef=[];$("mus-meta").textContent="";renderAcervo();previewMusica();
   $("mus-titulo").focus();
 }
@@ -4240,12 +4245,14 @@ function salvarMusica(){
     var tituloAntigo=m.titulo;
     m.titulo=titulo;m.interprete=$("mus-interprete").value.trim();
     m.momento=$("mus-momento").value;m.slides=slides;
+    m.linkYoutube=$("mus-youtube").value.trim();m.linkYoutubeAlt=$("mus-youtube-alt").value.trim();
     if(tituloAntigo!==titulo)HORARIOS.forEach(function(h){
       for(var k in h.musicas)if(h.musicas[k]===tituloAntigo)h.musicas[k]=titulo});
   }else{
     var novo={id:"nova-"+Date.now(),titulo:titulo,
       interprete:$("mus-interprete").value.trim()||"Sem intérprete",
-      momento:$("mus-momento").value,slides:slides};
+      momento:$("mus-momento").value,slides:slides,
+      linkYoutube:$("mus-youtube").value.trim(),linkYoutubeAlt:$("mus-youtube-alt").value.trim()};
     ACERVO.push(novo);musicaSel=novo.id;$("mus-editor-titulo").textContent="Editar música";
   }
   renderFiltros();renderAcervo();
@@ -5485,7 +5492,10 @@ function aplicarDados(bruto, opcoes) {
 
   ACERVO = (dados.musicas || []).map(function (m) {
     return { id: m.id, titulo: m.titulo || "(sem título)", interprete: m.interprete || "",
-             momento: m.momento || "Geral", slides: slidesLimpos(m.slides) };
+             momento: m.momento || "Geral", slides: slidesLimpos(m.slides),
+             tags: m.tags || "", refrao: m.refrao || "", estrofes: m.estrofes || [],
+             comecaRefrao: !!m.comecaRefrao,
+             linkYoutube: m.linkYoutube || "", linkYoutubeAlt: m.linkYoutubeAlt || "" };
   });
   ORACOES_BANCO = (dados.oracoesBanco || []).map(function (o) {
     return { id: o.id, titulo: o.titulo || "(sem título)", slides: slidesLimpos(o.slides) };
@@ -5894,7 +5904,13 @@ function salvarMusicaUI() {
   var m = musica(musicaSel);
   if (!m) return;
   var payload = { id: String(m.id).indexOf("nova-") === 0 ? "" : m.id,
-                  titulo: m.titulo, interprete: m.interprete, momento: m.momento, slides: m.slides };
+                  titulo: m.titulo, interprete: m.interprete, momento: m.momento, slides: m.slides,
+                  tags: m.tags || "", comecaRefrao: !!m.comecaRefrao,
+                  linkYoutube: m.linkYoutube || "", linkYoutubeAlt: m.linkYoutubeAlt || "" };
+  /* refrão/estrofes explícitos: sem eles o servidor derivaria dos slides
+     e duplicaria o refrão repetido entre as estrofes. */
+  if (m.refrao) payload.refrao = m.refrao;
+  if (m.estrofes && m.estrofes.length) payload.estrofes = m.estrofes;
   gravar("saveMusica", payload, "“" + m.titulo + "” salva no acervo com " + m.slides.length + " slide(s).")
     .then(function (resp) {
       if (resp && resp.id) { musicaSel = resp.id; if (ACERVO.some(function (x) { return String(x.id) === String(resp.id); })) selecionarMusica(resp.id); }
