@@ -1572,6 +1572,24 @@ function acaoSaveCapa_(payload, req) {
   // Nunca deixar público: nenhum setSharing é chamado; o arquivo nasce
   // privado na conta que implanta e só sai daqui como dataUrl autenticado.
 
+  // Migração: a capa que está saindo (salva antes do histórico existir)
+  // entra no histórico antes de ser substituída, para não sumir da memória.
+  var configAnterior = lerConfig_(slug);
+  var fileAnterior = texto_(configAnterior.capaFileId || '');
+  if (fileAnterior && fileAnterior !== arquivo.getId() &&
+      !listarCapas_(slug, configAnterior).some(function (c) {
+        return c.fileId === fileAnterior && c.id.indexOf('capa-atual-') !== 0;
+      })) {
+    registrarCapaHistorico_(slug, {
+      fileId: fileAnterior,
+      referencia: texto_(configAnterior.capaReferencia || ''),
+      titulo: texto_(configAnterior.capaTitulo || ''),
+      celebracao: '',
+      salvoEm: texto_(configAnterior.capaAtualizadoEm || '') || agoraISO_(),
+      mime: texto_(configAnterior.capaMime || 'image/jpeg'),
+      tamanho: Number(configAnterior.capaTamanho || 0)
+    });
+  }
   var titulo = texto_(payload.titulo || '', 300);
   var referencia = texto_(payload.referencia || '', 300);
   var celebracao = texto_(payload.celebracao || '', 300);
