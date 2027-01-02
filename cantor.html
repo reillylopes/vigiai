@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Vigiai Cantor</title>
+<meta name="description" content="Vigiai — Módulo Cantor: playlist da missa, letra grande e áudio de estudo dentro do app.">
+<meta name="theme-color" content="#004e7a">
+<link rel="manifest" href="manifest-cantor.webmanifest">
+<link rel="icon" href="assets/icon-cantor-192.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icon-cantor-192.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Vigiai Cantor">
+<style>
+  :root{
+    --blue:#0077b6; --petrol:#004e7a; --night:#06283d; --gold:#ffb300;
+    --gold-dark:#b97e00; --bg:#f2f7fb; --card:#fff; --ink:#16324a;
+    --muted:#6b7f90; --line:#dde7ef;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;touch-action:manipulation}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg); color:var(--ink);
+  }
+  button{font-family:inherit; cursor:pointer}
+  /* ---------- splash padrão R2AL ---------- */
+  #splash{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:14px;background:#fff;padding:20px;overflow:hidden;transition:opacity .25s ease}
+  #splash img.icone{width:112px;height:112px;border-radius:26px}
+  #splash .nome{font-weight:800;letter-spacing:2px;color:var(--petrol);font-size:20px;text-align:center}
+  #splash .carregando{color:#5c6b7a;font-size:14px}
+  #splash .barra{width:150px;height:5px;background:#e6ecf3;border-radius:99px;overflow:hidden}
+  #splash .barra i{display:block;height:100%;width:0;background:var(--petrol);border-radius:99px;transition:width .6s ease}
+  #splash .rodape{margin-top:auto;display:flex;align-items:center;justify-content:center;gap:7px;opacity:.85;
+    padding-bottom:env(safe-area-inset-bottom)}
+  #splash .rodape span{font-size:10px;letter-spacing:2px;color:#8a97a5;font-weight:700}
+  #splash .rodape img{height:20px}
+  /* ---------- estrutura ---------- */
+  header.topo{
+    position:sticky; top:0; z-index:20; background:var(--petrol); color:#fff;
+    padding:calc(10px + env(safe-area-inset-top)) 16px 12px;
+    display:flex; align-items:center; gap:12px;
+  }
+  header.topo img{width:42px;height:42px;border-radius:11px;flex:0 0 auto}
+  header.topo .tit{flex:1;min-width:0}
+  header.topo .tit b{display:block;font-size:17px;letter-spacing:.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  header.topo .tit small{display:block;font-size:12.5px;opacity:.82;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  header.topo .selo{flex:0 0 auto;font-size:10.5px;font-weight:800;letter-spacing:1px;color:var(--night);
+    background:var(--gold);border-radius:99px;padding:4px 9px}
+  main{max-width:640px;margin:0 auto;padding:14px 14px calc(96px + env(safe-area-inset-bottom))}
+  .missa-linha{display:flex;align-items:baseline;gap:8px;margin:2px 2px 12px}
+  .missa-linha h1{font-size:19px;margin:0;color:var(--petrol)}
+  .missa-linha span{font-size:13px;color:var(--muted)}
+  .missa-linha button{margin-left:auto;border:0;background:none;color:var(--blue);font-size:13px;font-weight:700;padding:6px}
+  /* ---------- playlist limpa ---------- */
+  ol.playlist{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);
+    border-radius:16px;overflow:hidden}
+  ol.playlist li{display:flex;align-items:center;gap:12px;padding:13px 14px;border-bottom:1px solid var(--line)}
+  ol.playlist li:last-child{border-bottom:0}
+  ol.playlist li.atual{background:#fff7e0}
+  .num{flex:0 0 30px;width:30px;height:30px;border-radius:50%;background:#e8f1f8;color:var(--petrol);
+    font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center}
+  li.atual .num{background:var(--gold);color:var(--night)}
+  .mus{flex:1;min-width:0;border:0;background:none;text-align:left;padding:2px 0;color:inherit}
+  .mus small{display:block;font-size:11.5px;color:var(--muted);letter-spacing:.3px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mus b{display:block;font-size:16px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ouvir{flex:0 0 auto;border:0;border-radius:99px;background:var(--gold);color:var(--night);
+    font-weight:800;font-size:13.5px;padding:9px 14px}
+  .so-letra{flex:0 0 auto;font-size:12px;color:var(--muted);padding:9px 4px}
+  .aviso{background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px 16px;
+    text-align:center;color:var(--muted);font-size:14.5px;line-height:1.55}
+  .aviso button{margin-top:12px;border:0;border-radius:99px;background:var(--petrol);color:#fff;
+    font-weight:700;font-size:14px;padding:10px 18px}
+  .assinatura{text-align:center;color:var(--muted);font-size:12px;margin:18px 0 0}
+  /* ---------- estudo ---------- */
+  .voltar{border:0;background:none;color:var(--blue);font-weight:700;font-size:14.5px;padding:4px 2px 10px}
+  .estudo h2{margin:0 2px 2px;font-size:21px;color:var(--petrol);line-height:1.25}
+  .estudo .momento{margin:0 2px 12px;font-size:13px;color:var(--muted)}
+  .player{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden}
+  .player iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+  .player .escudo{position:absolute;z-index:3;background:transparent;border:0;padding:0}
+  .player .escudo-topo{top:0;left:0;right:0;height:54px}
+  .player .escudo-logo{right:0;bottom:0;width:118px;height:44px}
+  .player .toque{position:absolute;inset:54px 0 44px;z-index:2;background:transparent;border:0;padding:0}
+  .player .play-grande{position:absolute;inset:0;z-index:4;display:none;align-items:center;justify-content:center;
+    background:rgba(4,32,50,.35);border:0}
+  .player .play-grande span{width:72px;height:72px;border-radius:50%;background:var(--gold);color:var(--night);
+    font-size:30px;display:flex;align-items:center;justify-content:center;padding-left:5px}
+  .player.aguardando .play-grande{display:flex}
+  .player .carregando-audio{position:absolute;left:10px;bottom:10px;z-index:5;background:rgba(4,32,50,.72);
+    color:#fff;font-size:12px;font-weight:700;border-radius:99px;padding:5px 10px;display:none}
+  .player.carregando .carregando-audio{display:block}
+  .controles{display:flex;align-items:center;gap:12px;margin:14px 2px 4px}
+  .btn-play{flex:0 0 auto;width:58px;height:58px;border-radius:50%;border:0;background:var(--gold);
+    color:var(--night);font-size:22px;font-weight:800}
+  .progresso{flex:1;min-width:0}
+  .progresso input{width:100%;accent-color:var(--gold-dark);height:28px;margin:0}
+  .tempos{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:-4px}
+  .outra-versao{border:0;background:none;color:var(--blue);font-size:13.5px;font-weight:700;padding:8px 2px}
+  .erro-audio{display:none;background:#fff4e5;border:1px solid #f0d9ae;color:#7a5410;border-radius:14px;
+    padding:14px 16px;font-size:14px;line-height:1.5;margin:12px 0}
+  .erro-audio button{margin-top:10px;border:0;border-radius:99px;background:var(--petrol);color:#fff;
+    font-weight:700;font-size:13.5px;padding:9px 16px}
+  .letra{margin-top:16px}
+  .letra .bloco{white-space:pre-line;font-size:17.5px;line-height:1.62;margin:0 2px 18px}
+  .letra .bloco.refrao{font-weight:700;color:var(--petrol);border-left:4px solid var(--gold);
+    padding-left:12px}
+  .sem-link{color:var(--muted);font-size:13.5px;margin:2px}
+  /* ---------- busca ---------- */
+  .busca-caixa{display:flex;gap:8px;margin-bottom:12px}
+  .busca-caixa input{flex:1;min-width:0;font-size:16px;padding:13px 14px;border:1px solid var(--line);
+    border-radius:14px;background:#fff;color:var(--ink)}
+  .busca-caixa button{border:0;border-radius:14px;background:var(--petrol);color:#fff;
+    font-weight:800;font-size:15px;padding:0 18px}
+  .busca-nota{font-size:12.5px;color:var(--muted);margin:0 2px 12px}
+  ul.resultados{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);
+    border-radius:16px;overflow:hidden}
+  ul.resultados li{border-bottom:1px solid var(--line)}
+  ul.resultados li:last-child{border-bottom:0}
+  ul.resultados button{width:100%;border:0;background:none;text-align:left;padding:13px 14px;color:inherit}
+  ul.resultados small{display:block;font-size:11.5px;color:var(--muted)}
+  ul.resultados b{display:block;font-size:16px;line-height:1.25}
+  /* ---------- navegação inferior fixa ---------- */
+  nav.inferior{
+    position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fff;
+    border-top:1px solid var(--line);
+    padding:6px 8px calc(6px + env(safe-area-inset-bottom));
+    display:flex;gap:6px;
+  }
+  nav.inferior button{flex:1;border:0;background:none;border-radius:12px;padding:8px 4px;
+    font-size:12.5px;font-weight:700;color:var(--muted)}
+  nav.inferior button .ic{display:block;font-size:19px;line-height:1.15}
+  nav.inferior button.ativo{background:#e8f1f8;color:var(--petrol)}
+  /* ---------- cantar tela cheia ---------- */
+  #cantar{position:fixed;inset:0;z-index:100;display:none;flex-direction:column;
+    background:var(--night);color:#f4f9fc}
+  #cantar.aberto{display:flex}
+  #cantar.claro{background:#fdfcf8;color:#1c2f42}
+  #cantar .c-topo{display:flex;align-items:flex-start;gap:10px;
+    padding:calc(12px + env(safe-area-inset-top)) 16px 6px}
+  #cantar .c-tit{flex:1;min-width:0}
+  #cantar .c-tit small{display:block;font-size:12px;letter-spacing:.6px;text-transform:uppercase;opacity:.68}
+  #cantar .c-tit b{display:block;font-size:19px;line-height:1.25}
+  #cantar .selo-fora{display:none;font-size:11px;font-weight:800;letter-spacing:.6px;
+    color:var(--night);background:var(--gold);border-radius:99px;padding:4px 9px;margin-top:6px}
+  #cantar.fora .selo-fora{display:inline-block}
+  #cantar .c-fechar{flex:0 0 auto;width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.35);
+    background:transparent;color:inherit;font-size:17px}
+  #cantar.claro .c-fechar{border-color:rgba(28,47,66,.3)}
+  #cantar .c-letra{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;
+    padding:14px 22px 30px;max-width:720px;width:100%;margin:0 auto}
+  #cantar .bloco{white-space:pre-line;line-height:1.55;margin:0 0 1.1em}
+  #cantar .bloco.refrao{font-weight:800;color:var(--gold);border-left:5px solid var(--gold);padding-left:14px}
+  #cantar.claro .bloco.refrao{color:var(--gold-dark)}
+  #cantar .c-controles{display:flex;align-items:center;gap:8px;
+    padding:10px 14px calc(12px + env(safe-area-inset-bottom))}
+  #cantar .c-controles button{border:1px solid rgba(255,255,255,.35);background:transparent;color:inherit;
+    border-radius:99px;font-weight:800;font-size:14px;padding:11px 14px}
+  #cantar.claro .c-controles button{border-color:rgba(28,47,66,.3)}
+  #cantar .c-controles .nav{flex:1}
+  [hidden]{display:none !important}
+</style>
+</head>
+<body>
+
+<div id="splash" role="status" aria-label="Carregando">
+  <div style="margin-top:auto"></div>
+  <img class="icone" src="assets/icon-cantor-192.svg" alt="Vigiai Cantor">
+  <div class="nome">VIGIAI CANTOR</div>
+  <div class="carregando">Carregando…</div>
+  <div class="barra"><i id="barra-carga"></i></div>
+  <div class="rodape"><span>DESENVOLVIDO POR</span><img src="assets/logo-r2al.svg" alt="R2AL"></div>
+</div>
+
+<header class="topo">
+  <img src="assets/icon-cantor-192.svg" alt="">
+  <div class="tit">
+    <b>Vigiai Cantor</b>
+    <small id="paroquia-nome">Paróquia</small>
+  </div>
+  <span class="selo">MÓDULO CANTOR</span>
+</header>
+
+<main>
+  <!-- PLAYLIST -->
+  <section id="view-playlist">
+    <div class="missa-linha">
+      <h1 id="missa-nome">Missa das 11h</h1>
+      <span id="missa-sub"></span>
+      <button type="button" id="btn-atualizar">Atualizar</button>
+    </div>
+    <div id="playlist-corpo"></div>
+    <p class="assinatura">Playlist montada pela Secretaria · atualiza automaticamente ∴</p>
+  </section>
+
+  <!-- ESTUDO -->
+  <section id="view-estudo" class="estudo" hidden>
+    <button type="button" class="voltar" id="estudo-voltar">‹ Playlist</button>
+    <h2 id="estudo-titulo"></h2>
+    <p class="momento" id="estudo-momento"></p>
+    <div id="estudo-player"></div>
+    <div class="erro-audio" id="erro-audio">
+      Não consegui carregar o áudio aqui. Confira a internet e tente de novo — a letra continua abaixo.
+      <br><button type="button" id="btn-tentar">Tentar de novo</button>
+    </div>
+    <div id="estudo-controles"></div>
+    <div class="letra" id="estudo-letra"></div>
+  </section>
+
+  <!-- BUSCAR -->
+  <section id="view-buscar" hidden>
+    <div class="missa-linha"><h1>Buscar música</h1></div>
+    <form class="busca-caixa" id="form-busca">
+      <input id="busca-termo" type="search" placeholder="Título, intérprete ou trecho da letra"
+             autocomplete="off" enterkeyhint="search">
+      <button type="submit">Buscar</button>
+    </form>
+    <p class="busca-nota">Busca online no acervo do Vigiai — para quando pedirem uma música fora da lista.</p>
+    <div id="busca-corpo"></div>
+  </section>
+</main>
+
+<nav class="inferior" aria-label="Módulo Cantor">
+  <button type="button" id="nav-playlist" class="ativo"><span class="ic">☰</span>Playlist</button>
+  <button type="button" id="nav-cantar"><span class="ic">🎤</span>Cantar</button>
+  <button type="button" id="nav-buscar"><span class="ic">⌕</span>Buscar</button>
+</nav>
+
+<!-- CANTAR TELA CHEIA -->
+<div id="cantar" role="dialog" aria-label="Cantar">
+  <div class="c-topo">
+    <div class="c-tit">
+      <small id="cantar-momento"></small>
+      <b id="cantar-titulo"></b>
+      <span class="selo-fora">FORA DA LISTA · BUSCA</span>
+    </div>
+    <button type="button" class="c-fechar" id="cantar-fechar" aria-label="Sair">✕</button>
+  </div>
+  <div class="c-letra" id="cantar-letra"></div>
+  <div class="c-controles">
+    <button type="button" class="nav" id="cantar-ant">‹ Anterior</button>
+    <button type="button" id="cantar-fonte-menos" aria-label="Diminuir a letra">A−</button>
+    <button type="button" id="cantar-fonte-mais" aria-label="Aumentar a letra">A+</button>
+    <button type="button" id="cantar-tema" aria-label="Tema claro ou escuro">◐</button>
+    <button type="button" id="cantar-buscar" aria-label="Buscar música">⌕</button>
+    <button type="button" class="nav" id="cantar-prox">Próxima ›</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* Vigiai — Módulo Cantor (somente leitura).
+   Lê a mesma playlist/BD que a Secretaria monta; nada é gravado aqui.
+   Busca é só online, a cada consulta, sem guardar o acervo no aparelho. */
+var API_URL = "https://script.google.com/macros/s/AKfycbwYfxiIXyycbx3UHAhlYjY5zcocbitZRMMpP3TqKKRkE66wVcpxtVMz8vcnFe2pveIH/exec";
+var params = new URLSearchParams(location.search);
+var PAROQUIA_ID = (params.get("paroquia") || "cordemaria").toLowerCase();
+var MISSA_ID = params.get("missa") || "PL-DOM-11H00";
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s == null ? "" : s)
+  .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+  .replace(/"/g,"&quot;").replace(/'/g,"&#39;"); }
+function norm(s){ return String(s == null ? "" : s).normalize("NFD")
+  .replace(/[̀-ͯ]/g,"").toLowerCase().trim(); }
+
+/* ---------- API (POST text/plain, sem preflight; XHR se o redirect perder o corpo) ---------- */
+function tratarResposta(status, txt){
+  var dados = null;
+  try { dados = txt ? JSON.parse(txt) : null; } catch (e) {}
+  if (status < 200 || status >= 300 || !dados || dados.ok === false) {
+    var msg = (dados && (dados.message || dados.mensagem || dados.erro || dados.error))
+      || ("A API respondeu " + status + ".");
+    var err = new Error(msg);
+    err.envelopePerdido = !!(dados && dados.ok === false && dados.code === "ACAO_DESCONHECIDA"
+      && /Use POST com envelope/i.test(dados.message || dados.mensagem || ""));
+    throw err;
+  }
+  return dados;
+}
+function api(action){
+  var corpo = JSON.stringify({ action: action,
+    payload: { paroquiaId: PAROQUIA_ID }, paroquiaId: PAROQUIA_ID });
+  function viaFetch(){
+    var controller = (typeof AbortController !== "undefined") ? new AbortController() : null;
+    var timer = setTimeout(function(){ if (controller) controller.abort(); }, 30000);
+    return fetch(API_URL, { method:"POST", mode:"cors", credentials:"omit", redirect:"follow",
+      headers:{ "Content-Type":"text/plain;charset=utf-8" }, body:corpo,
+      signal: controller ? controller.signal : undefined })
+      .then(function(resp){ clearTimeout(timer);
+        return resp.text().then(function(txt){ return tratarResposta(resp.status, txt); }); },
+      function(e){ clearTimeout(timer);
+        throw new Error(e && e.name === "AbortError"
+          ? "A API demorou demais para responder."
+          : "Sem conexão com o Vigiai. Verifique a internet e tente de novo."); });
+  }
+  function viaXHR(){
+    return new Promise(function(resolve, reject){
+      var xhr = new XMLHttpRequest();
+      xhr.open("POST", API_URL, true);
+      xhr.setRequestHeader("Content-Type","text/plain;charset=utf-8");
+      xhr.timeout = 30000;
+      xhr.onload = function(){
+        try { resolve(tratarResposta(xhr.status, xhr.responseText)); }
+        catch (e) { reject(e); }
+      };
+      xhr.onerror = function(){ reject(new Error("Sem conexão com o Vigiai. Verifique a internet e tente de novo.")); };
+      xhr.ontimeout = function(){ reject(new Error("A API demorou demais para responder.")); };
+      xhr.send(corpo);
+    });
+  }
+  return viaFetch().catch(function(e){
+    if (e && e.envelopePerdido) return viaXHR();
+    throw e;
+  });
+}
+
+/* ---------- estado (só em memória; acervo nunca vai para o aparelho) ---------- */
+var playlist = [];        /* [{musica, momento}] na ordem da missa */
+var posAtual = 0;         /* posição na playlist */
+var cantarFora = null;    /* música da busca aberta no Cantar, ou null */
+var estudoMusica = null;
+
+function tagsDe(m){
+  return String(m.tags || "").split(/[;,]/).map(function(t){ return t.trim(); }).filter(Boolean);
+}
+function ordemTag(m){
+  var achou = null;
+  tagsDe(m).forEach(function(t){
+    var mm = /^ordem-(\d+)$/i.exec(t);
+    if (mm) achou = parseInt(mm[1], 10);
+  });
+  return achou;
+}
+function montarPlaylist(dados){
+  var musicas = dados.musicas || [];
+  var porId = {};
+  musicas.forEach(function(m){ porId[String(m.id)] = m; });
+  var estrutura = (dados.estruturaMissa || []).slice()
+    .sort(function(a,b){ return (+a.ordem || 0) - (+b.ordem || 0); });
+  var pl = (dados.playlists || []).filter(function(p){ return String(p.id) === MISSA_ID; })[0]
+        || (dados.playlists || [])[0];
+  if (!pl) return { nome:"Missa", itens:[] };
+  var config = pl.estruturaConfig || {};
+  var itens = [], idsNaLista = {};
+  estrutura.forEach(function(e){
+    var c = config[e.id];
+    if (c && c.musicaId && porId[String(c.musicaId)]) {
+      itens.push({ musica: porId[String(c.musicaId)], momento: e.nome, ordemEstrutura: +e.ordem || 0 });
+      idsNaLista[String(c.musicaId)] = true;
+    }
+  });
+  /* Músicas da mesma celebração que estão no acervo mas fora do roteiro
+     do telão (ex.: Refrão Meditativo, Salmo) entram pela tag comum da
+     celebração + ordem-NN, na posição certa da missa. */
+  var contagem = {};
+  itens.forEach(function(it){
+    tagsDe(it.musica).forEach(function(t){
+      if (!/^ordem-/i.test(t)) contagem[t] = (contagem[t] || 0) + 1;
+    });
+  });
+  var tagCelebracao = null, maior = 0;
+  Object.keys(contagem).forEach(function(t){
+    if (contagem[t] > maior) { maior = contagem[t]; tagCelebracao = t; }
+  });
+  if (tagCelebracao && maior >= Math.ceil(itens.length / 2)) {
+    musicas.forEach(function(m){
+      if (!idsNaLista[String(m.id)] && ordemTag(m) != null
+          && tagsDe(m).indexOf(tagCelebracao) >= 0) {
+        itens.push({ musica: m, momento: m.momento || "", ordemEstrutura: 999 });
+        idsNaLista[String(m.id)] = true;
+      }
+    });
+  }
+  var comOrdem = itens.filter(function(it){ return ordemTag(it.musica) != null; }).length;
+  if (comOrdem >= Math.ceil(itens.length / 2)) {
+    itens.sort(function(a,b){
+      var oa = ordemTag(a.musica), ob = ordemTag(b.musica);
+      if (oa != null && ob != null) return oa - ob;
+      if (oa != null) return -1;
+      if (ob != null) return 1;
+      return a.ordemEstrutura - b.ordemEstrutura;
+    });
+  }
+  return { nome: pl.nome || "Missa", itens: itens };
+}
+
+function blocosLetra(m){
+  var slides = (m.slides || []).filter(function(s){ return s && String(s.texto || "").trim(); });
+  if (slides.length) return slides.map(function(s){
+    return { refrao: s.tipo === "refrao", texto: String(s.texto).replace(/\\n/g,"\n").trim() };
+  });
+  var blocos = [];
+  if (m.refrao && String(m.refrao).trim())
+    blocos.push({ refrao:true, texto:String(m.refrao).replace(/\\n/g,"\n").trim() });
+  (m.estrofes || []).forEach(function(e){
+    if (String(e || "").trim())
+      blocos.push({ refrao:false, texto:String(e).replace(/\\n/g,"\n").trim() });
+  });
+  return blocos;
+}
+function htmlLetra(m){
+  var blocos = blocosLetra(m);
+  if (!blocos.length) return '<p class="bloco">Letra ainda não cadastrada.</p>';
+  return blocos.map(function(b){
+    return '<p class="bloco' + (b.refrao ? " refrao" : "") + '">' + esc(b.texto) + "</p>";
+  }).join("");
+}
+
+/* ---------- navegação ---------- */
+function mostrar(view){
+  ["playlist","estudo","buscar"].forEach(function(v){
+    $("view-" + v).hidden = v !== view;
+  });
+  $("nav-playlist").classList.toggle("ativo", view === "playlist");
+  $("nav-buscar").classList.toggle("ativo", view === "buscar");
+  $("nav-cantar").classList.remove("ativo");
+  window.scrollTo(0, 0);
+}
+$("nav-playlist").addEventListener("click", function(){ pararPlayer(); mostrar("playlist"); });
+$("nav-buscar").addEventListener("click", function(){
+  pararPlayer(); mostrar("buscar");
+  setTimeout(function(){ $("busca-termo").focus(); }, 60);
+});
+$("nav-cantar").addEventListener("click", function(){
+  if (playlist.length) abrirCantar(posAtual, null);
+});
+
+/* ---------- playlist ---------- */
+function renderPlaylist(){
+  var corpo = $("playlist-corpo");
+  if (!playlist.length) {
+    corpo.innerHTML = '<div class="aviso">Nenhuma música nesta missa ainda.<br>'
+      + 'Quando a Secretaria montar a playlist, ela aparece aqui.</div>';
+    return;
+  }
+  corpo.innerHTML = '<ol class="playlist">' + playlist.map(function(it, i){
+    var m = it.musica;
+    var acao = m.linkYoutube
+      ? '<button type="button" class="ouvir" data-ouvir="' + i + '">▶ Ouvir</button>'
+      : '<span class="so-letra">só letra</span>';
+    return '<li' + (i === posAtual ? ' class="atual"' : "") + '>'
+      + '<span class="num">' + (i + 1) + "</span>"
+      + '<button type="button" class="mus" data-cantar="' + i + '">'
+      + "<small>" + esc(it.momento || m.momento || "") + "</small>"
+      + "<b>" + esc(m.titulo || "(sem título)") + "</b></button>"
+      + acao + "</li>";
+  }).join("") + "</ol>";
+  corpo.querySelectorAll("[data-cantar]").forEach(function(b){
+    b.addEventListener("click", function(){ abrirCantar(+b.getAttribute("data-cantar"), null); });
+  });
+  corpo.querySelectorAll("[data-ouvir]").forEach(function(b){
+    b.addEventListener("click", function(){ abrirEstudo(playlist[+b.getAttribute("data-ouvir")].musica, true); });
+  });
+}
+function carregar(){
+  $("playlist-corpo").innerHTML = '<div class="aviso">Carregando a playlist…</div>';
+  return api("getData").then(function(dados){
+    if (dados.paroquia && dados.paroquia.nome)
+      $("paroquia-nome").textContent = dados.paroquia.nome;
+    var montada = montarPlaylist(dados);
+    playlist = montada.itens;
+    $("missa-nome").textContent = montada.nome.replace(/^Domingo — /, "Missa das ");
+    $("missa-sub").textContent = playlist.length
+      ? playlist.length + (playlist.length === 1 ? " música" : " músicas") : "";
+    if (posAtual >= playlist.length) posAtual = Math.max(0, playlist.length - 1);
+    renderPlaylist();
+    fecharSplash();
+  }).catch(function(e){
+    $("playlist-corpo").innerHTML = '<div class="aviso">' + esc(e.message)
+      + '<br><button type="button" id="btn-repetir">Tentar de novo</button></div>';
+    var b = $("btn-repetir");
+    if (b) b.addEventListener("click", carregar);
+    fecharSplash();
+  });
+}
+$("btn-atualizar").addEventListener("click", carregar);
+
+/* ---------- estudo / player dentro do app ---------- */
+var player = null; /* {iframe, host, tocando, tempo, duracao, timerErro, respondeu} */
+function idYoutube(url){
+  var m = /(?:youtube\.com\/(?:watch\?[^#]*v=|shorts\/|live\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/.exec(url || "");
+  return m ? m[1] : null;
+}
+function inicioYoutube(url){
+  var m = /[?&](?:t|start)=(\d+)/.exec(url || "");
+  return m ? parseInt(m[1], 10) : 0;
+}
+function fmtTempo(s){
+  s = Math.max(0, Math.floor(s || 0));
+  return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2);
+}
+function comandoPlayer(func, args){
+  if (!player || !player.iframe || !player.iframe.contentWindow) return;
+  player.iframe.contentWindow.postMessage(JSON.stringify(
+    { event:"command", func:func, args:args || [] }), "*");
+}
+function pararPlayer(){
+  if (player && player.timerErro) clearTimeout(player.timerErro);
+  player = null;
+  $("estudo-player").innerHTML = "";
+  $("estudo-controles").innerHTML = "";
+  $("erro-audio").style.display = "none";
+}
+function montarPlayer(m, link, host){
+  pararPlayer();
+  var id = idYoutube(link);
+  if (!id) return;
+  host = host || "www.youtube-nocookie.com";
+  var inicio = inicioYoutube(link);
+  var src = "https://" + host + "/embed/" + id
+    + "?autoplay=1&playsinline=1&rel=0&modestbranding=1&iv_load_policy=3&fs=0"
+    + "&enablejsapi=1&origin=" + encodeURIComponent(location.origin)
+    + (inicio ? "&start=" + inicio : "");
+  $("estudo-player").innerHTML =
+    '<div class="player carregando aguardando" id="player-caixa">'
+    + '<iframe id="player-frame" src="' + esc(src) + '" title="Áudio de estudo"'
+    + ' allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"'
+    + ' loading="eager"></iframe>'
+    + '<button type="button" class="escudo escudo-topo" aria-label="Tocar ou pausar"></button>'
+    + '<button type="button" class="toque" aria-label="Tocar ou pausar"></button>'
+    + '<button type="button" class="escudo escudo-logo" aria-label="Tocar ou pausar"></button>'
+    + '<button type="button" class="play-grande" aria-label="Tocar"><span>▶</span></button>'
+    + '<span class="carregando-audio">Carregando áudio…</span>'
+    + "</div>";
+  $("estudo-controles").innerHTML =
+    '<div class="controles">'
+    + '<button type="button" class="btn-play" id="btn-play" aria-label="Tocar ou pausar">▶</button>'
+    + '<div class="progresso"><input type="range" id="progresso" min="0" max="1000" value="0"'
+    + ' aria-label="Progresso da música">'
+    + '<div class="tempos"><span id="tempo-atual">0:00</span><span id="tempo-total">0:00</span></div></div>'
+    + "</div>"
+    + (m.linkYoutubeAlt && link !== m.linkYoutubeAlt
+        ? '<button type="button" class="outra-versao" id="btn-outra">Outra versão</button>' : "")
+    + (m.linkYoutubeAlt && link === m.linkYoutubeAlt
+        ? '<button type="button" class="outra-versao" id="btn-outra">Versão principal</button>' : "");
+  player = { iframe: $("player-frame"), caixa: $("player-caixa"), host: host,
+             tocando:false, tempo:0, duracao:0, respondeu:false, timerErro:null, link:link };
+  function alternar(){
+    if (!player) return;
+    if (player.tocando) comandoPlayer("pauseVideo");
+    else comandoPlayer("playVideo");
+  }
+  $("player-caixa").querySelectorAll(".escudo,.toque,.play-grande").forEach(function(b){
+    b.addEventListener("click", alternar);
+  });
+  $("btn-play").addEventListener("click", alternar);
+  $("progresso").addEventListener("input", function(ev){
+    if (player && player.duracao > 0)
+      comandoPlayer("seekTo", [player.duracao * (+ev.target.value) / 1000, true]);
+  });
+  var outra = $("btn-outra");
+  if (outra) outra.addEventListener("click", function(){
+    montarPlayer(m, link === m.linkYoutubeAlt ? m.linkYoutube : m.linkYoutubeAlt);
+  });
+  player.timerErro = setTimeout(function(){
+    if (player && !player.respondeu) {
+      player.caixa.classList.remove("carregando");
+      $("erro-audio").style.display = "block";
+    }
+  }, 8000);
+  $("btn-tentar").onclick = function(){
+    $("erro-audio").style.display = "none";
+    montarPlayer(m, link, host === "www.youtube-nocookie.com" ? "www.youtube.com" : "www.youtube-nocookie.com");
+  };
+}
+window.addEventListener("message", function(ev){
+  if (!player || !/youtube(-nocookie)?\.com$/.test(new URL(ev.origin).hostname)) return;
+  var dados;
+  try { dados = typeof ev.data === "string" ? JSON.parse(ev.data) : ev.data; } catch (e) { return; }
+  if (!dados) return;
+  if (dados.event === "onReady" || dados.event === "infoDelivery" || dados.event === "onStateChange") {
+    if (!player.respondeu) {
+      player.respondeu = true;
+      clearTimeout(player.timerErro);
+      player.caixa.classList.remove("carregando");
+      $("erro-audio").style.display = "none";
+      /* escuta contínua de tempo/estado */
+      player.iframe.contentWindow.postMessage(JSON.stringify(
+        { event:"listening", id:"cantor", channel:"widget" }), "*");
+    }
+  }
+  var info = dados.info || {};
+  if (typeof info.currentTime === "number") player.tempo = info.currentTime;
+  if (typeof info.duration === "number" && info.duration > 0) player.duracao = info.duration;
+  var estado = (dados.event === "onStateChange") ? dados.info : info.playerState;
+  if (typeof estado === "number") {
+    player.tocando = estado === 1;
+    player.caixa.classList.toggle("aguardando", !player.tocando);
+    var b = $("btn-play");
+    if (b) b.textContent = player.tocando ? "⏸" : "▶";
+  }
+  var barra = $("progresso");
+  if (barra && player.duracao > 0 && document.activeElement !== barra)
+    barra.value = Math.round(1000 * player.tempo / player.duracao);
+  if ($("tempo-atual")) $("tempo-atual").textContent = fmtTempo(player.tempo);
+  if ($("tempo-total")) $("tempo-total").textContent = fmtTempo(player.duracao);
+});
+function abrirEstudo(m, tocar){
+  estudoMusica = m;
+  $("estudo-titulo").textContent = m.titulo || "(sem título)";
+  $("estudo-momento").textContent = [m.momento, m.interprete].filter(Boolean).join(" · ");
+  $("estudo-letra").innerHTML = htmlLetra(m);
+  mostrar("estudo");
+  if (m.linkYoutube && idYoutube(m.linkYoutube)) {
+    montarPlayer(m, m.linkYoutube);
+  } else {
+    pararPlayer();
+    $("estudo-player").innerHTML =
+      '<p class="sem-link">Só letra — aguardando link da Secretaria.</p>';
+  }
+}
+$("estudo-voltar").addEventListener("click", function(){ pararPlayer(); mostrar("playlist"); });
+
+/* ---------- cantar tela cheia ---------- */
+var fonteCantar = 26, temaClaro = false, wakeLock = null;
+try {
+  fonteCantar = +localStorage.getItem("cantor-fonte") || 26;
+  temaClaro = localStorage.getItem("cantor-tema") === "claro";
+} catch (e) {}
+function pedirWakeLock(){
+  if ("wakeLock" in navigator)
+    navigator.wakeLock.request("screen").then(function(w){ wakeLock = w; }).catch(function(){});
+}
+document.addEventListener("visibilitychange", function(){
+  if (document.visibilityState === "visible" && $("cantar").classList.contains("aberto"))
+    pedirWakeLock();
+});
+function musicaCantarAtual(){
+  return cantarFora || (playlist[posAtual] && playlist[posAtual].musica);
+}
+function renderCantar(){
+  var m = musicaCantarAtual();
+  if (!m) return;
+  var momento = cantarFora ? (m.momento || "")
+    : ((playlist[posAtual] && playlist[posAtual].momento) || m.momento || "");
+  $("cantar-momento").textContent = cantarFora
+    ? momento : ((posAtual + 1) + " de " + playlist.length + (momento ? " · " + momento : ""));
+  $("cantar-titulo").textContent = m.titulo || "(sem título)";
+  $("cantar").classList.toggle("fora", !!cantarFora);
+  $("cantar").classList.toggle("claro", temaClaro);
+  var letra = $("cantar-letra");
+  letra.innerHTML = htmlLetra(m);
+  letra.querySelectorAll(".bloco").forEach(function(b){ b.style.fontSize = fonteCantar + "px"; });
+  letra.scrollTop = 0;
+  $("cantar-ant").disabled = !cantarFora && posAtual <= 0;
+  $("cantar-prox").disabled = !cantarFora && posAtual >= playlist.length - 1;
+  $("cantar-ant").style.opacity = $("cantar-ant").disabled ? .35 : 1;
+  $("cantar-prox").style.opacity = $("cantar-prox").disabled ? .35 : 1;
+}
+function abrirCantar(pos, fora){
+  pararPlayer();
+  if (typeof pos === "number") posAtual = Math.max(0, Math.min(pos, playlist.length - 1));
+  cantarFora = fora || null;
+  renderCantar();
+  renderPlaylist();
+  $("cantar").classList.add("aberto");
+  pedirWakeLock();
+}
+function fecharCantar(){
+  $("cantar").classList.remove("aberto");
+  cantarFora = null;
+  if (wakeLock) { wakeLock.release().catch(function(){}); wakeLock = null; }
+  renderPlaylist();
+  mostrar("playlist");
+}
+$("cantar-fechar").addEventListener("click", fecharCantar);
+$("cantar-ant").addEventListener("click", function(){
+  if (cantarFora) { cantarFora = null; renderCantar(); return; }
+  if (posAtual > 0) { posAtual--; renderCantar(); renderPlaylist(); }
+});
+$("cantar-prox").addEventListener("click", function(){
+  if (cantarFora) {
+    cantarFora = null;
+    if (posAtual < playlist.length - 1) posAtual++;
+    renderCantar(); renderPlaylist(); return;
+  }
+  if (posAtual < playlist.length - 1) { posAtual++; renderCantar(); renderPlaylist(); }
+});
+$("cantar-fonte-mais").addEventListener("click", function(){
+  fonteCantar = Math.min(44, fonteCantar + 2); renderCantar();
+  try { localStorage.setItem("cantor-fonte", fonteCantar); } catch (e) {}
+});
+$("cantar-fonte-menos").addEventListener("click", function(){
+  fonteCantar = Math.max(17, fonteCantar - 2); renderCantar();
+  try { localStorage.setItem("cantor-fonte", fonteCantar); } catch (e) {}
+});
+$("cantar-tema").addEventListener("click", function(){
+  temaClaro = !temaClaro; renderCantar();
+  try { localStorage.setItem("cantor-tema", temaClaro ? "claro" : "escuro"); } catch (e) {}
+});
+$("cantar-buscar").addEventListener("click", function(){
+  $("cantar").classList.remove("aberto");
+  mostrar("buscar");
+  setTimeout(function(){ $("busca-termo").focus(); }, 60);
+});
+
+/* ---------- buscar: só online, consulta fresca a cada busca ---------- */
+$("form-busca").addEventListener("submit", function(ev){
+  ev.preventDefault();
+  var termo = norm($("busca-termo").value);
+  var corpo = $("busca-corpo");
+  if (termo.length < 2) {
+    corpo.innerHTML = '<div class="aviso">Digite pelo menos duas letras para buscar.</div>';
+    return;
+  }
+  if (!navigator.onLine) {
+    corpo.innerHTML = '<div class="aviso">Sem internet: a busca precisa de conexão.<br>'
+      + 'A playlist da missa continua aberta.</div>';
+    return;
+  }
+  corpo.innerHTML = '<div class="aviso">Buscando no acervo…</div>';
+  api("getData").then(function(dados){
+    var achadas = (dados.musicas || []).filter(function(m){
+      var texto = norm([m.titulo, m.interprete, m.momento, m.refrao,
+        (m.estrofes || []).join(" "),
+        (m.slides || []).map(function(s){ return s.texto; }).join(" ")].join(" "));
+      return texto.indexOf(termo) >= 0;
+    }).slice(0, 30);
+    if (!achadas.length) {
+      corpo.innerHTML = '<div class="aviso">Nenhuma música encontrada para “'
+        + esc($("busca-termo").value.trim()) + '”.</div>';
+      return;
+    }
+    corpo.innerHTML = '<ul class="resultados">' + achadas.map(function(m, i){
+      return '<li><button type="button" data-achada="' + i + '">'
+        + "<small>" + esc([m.momento, m.interprete].filter(Boolean).join(" · ")) + "</small>"
+        + "<b>" + esc(m.titulo || "(sem título)") + "</b></button></li>";
+    }).join("") + "</ul>";
+    corpo.querySelectorAll("[data-achada]").forEach(function(b){
+      b.addEventListener("click", function(){
+        abrirCantar(posAtual, achadas[+b.getAttribute("data-achada")]);
+      });
+    });
+  }).catch(function(e){
+    corpo.innerHTML = '<div class="aviso">Sem internet: a busca precisa de conexão.<br>'
+      + 'A playlist da missa continua aberta.</div>';
+  });
+});
+
+/* ---------- splash + início ---------- */
+var splashFechado = false;
+function fecharSplash(){
+  if (splashFechado) return;
+  splashFechado = true;
+  var b = $("barra-carga"); if (b) b.style.width = "100%";
+  var el = $("splash");
+  setTimeout(function(){
+    el.style.opacity = "0";
+    setTimeout(function(){ el.remove(); }, 280);
+  }, 250);
+}
+setTimeout(function(){ var b = $("barra-carga"); if (b) b.style.width = "85%"; }, 80);
+setTimeout(fecharSplash, 5000);
+if ("serviceWorker" in navigator)
+  navigator.serviceWorker.register("sw.js").catch(function(){});
+carregar();
+</script>
+</body>
+</html>
